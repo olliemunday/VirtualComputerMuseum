@@ -16,14 +16,14 @@ Virtual computer museum: 3D models of classic machines in a browser scene (`3d-w
 - `emulators/<name>/` one folder per emulator port; build scripts in `vm/`, per-emulator README in `vm/README.md` (gamecube, pdp7: top-level README). Build outputs install into `3d-web/src/vm/emulators/`.
   - `mac/` DingusPPC (iMac G4 OS X 10.1.5, iMac G3 OS 9.2.2); `images/` disk images; `vm/rechunk.py` chunks any VM disk for 3d-web.
   - `pc/` 86Box (wasm + JIT); `docs/` port plan + JIT design. `apple2/` AppleWin-rs (Rust → wasm32). `acorn/` Arculator (A3010). `amiga/` UAE (A500, not in 3d-web yet). `c64/` VICE x64sc + xpet (PET).
-  - `ps1/` SwanStation. `psp/` PPSSPP. `dreamcast/` Flycast; `Dreamcast/` = user BIOS/games, local only. `gamecube/` packages prebuilt Dolphin. `pdp7/` JS PDP-7 + Unix v0 (copied into `3d-web/src/pdp7/`).
+  - `ps1/` SwanStation. `psp/` PPSSPP. `dreamcast/` Flycast; `Dreamcast/` = user BIOS/games, local only. `gamecube/` packages prebuilt Dolphin. `pdp7/` JS PDP-7 + Unix v0 core + tests (copied into `3d-web/src/pdp7/`, runs on `3d-web/pdp-7.html`).
   - `iphone4/` QEMU iPhone 4 (iOS 4.2.1): `web/` browser harness (builds `build-jit` default, `build-tci` fallback; paused, see `PAUSED-*.md`), `devices/` device images + snapshots (`run-iphone4.sh`).
 - `external-sources/` third-party trees we build from (each its own git repo).
 - `tools/blender-mcp-shared/` Blender MCP server package (multi-agent shared Blender).
 - `docs/` cross-cutting notes; `docs/archive/` old engineering logs (grep only). `brand/` logos. `temp/` downloads. `backups/` legacy snapshots (prefer git / `_archive-<date>/`).
 
 ## Dev servers (`.claude/launch.json`, use preview_start by name)
-`imac-3d` 3d-web/run.sh dev :5173 (main) · `iphone4-web` :8090 · `pdp7-tty` :8092 · `vm-lan` emulators/mac/vm/lan-proxy.mjs :8443 (LAN HTTPS proxy to 3d-web) · `infinite-mac` :3127 (unused by 3d-web).
+`imac-3d` 3d-web/run.sh dev :5173 (main) · `iphone4-web` :8090 · `vm-lan` emulators/mac/vm/lan-proxy.mjs :8443 (LAN HTTPS proxy to 3d-web) · `infinite-mac` :3127 (unused by 3d-web).
 
 ## 3d-web build
 esbuild single binary (no npm, no Vite; three.js vendored in `vendor/`). `3d-web/build.sh` → `dist/` (also writes `src/glb-versions.gen.ts`). `3d-web/run.sh` builds + starts Rust `server/` (computeum-server); `run.sh dev` watches. Needs `brew install esbuild` + cargo.

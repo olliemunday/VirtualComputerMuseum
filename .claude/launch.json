@@ -37,15 +37,6 @@
         "8090"
       ],
       "port": 8090
-    },
-    {
-      "name": "pdp7-tty",
-      "runtimeExecutable": "node",
-      "runtimeArgs": [
-        "emulators/pdp7/server.mjs",
-        "8092"
-      ],
-      "port": 8092
     }
   ]
 }

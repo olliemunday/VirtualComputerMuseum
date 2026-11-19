@@ -18,7 +18,6 @@ Dev servers are defined in `.claude/launch.json`:
 | --- | --- | ---: |
 | `imac-3d` | the 3D museum (`3d-web/run.sh dev`) | 5173 |
 | `iphone4-web` | iPhone 4 in QEMU (`emulators/iphone4/web/server.mjs`) | 8090 |
-| `pdp7-tty` | PDP-7 Unix on a TTY page (`emulators/pdp7/server.mjs`) | 8092 |
 | `vm-lan` | HTTPS proxy to the 3d-web dev server for other devices on the LAN | 8443 |
 | `infinite-mac` | Infinite Mac (not used by 3d-web) | 3127 |
 

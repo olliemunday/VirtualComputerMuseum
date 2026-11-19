@@ -1,4 +1,4 @@
-# PDP-7 Unix v0 in the browser (TTY only)
+# PDP-7 Unix v0 (emulator core for 3d-web's PDP-7 exhibit)
 
 Runs the original Unix (built from `external-sources/pdp7-unix`) on a small
 hand-written PDP-7 emulator in plain JavaScript. No WASM: the machine is 8K
@@ -6,10 +6,7 @@ words and four devices, and the same module runs in a Web Worker and in Node.
 
 ```
 src/pdp7.js        emulator core (CPU + EAE, line clock, TTI/TTO, RB09 disk). No DOM/Node deps.
-web/index.html     TTY page (keyboard in, printed text out)
-web/worker.js      runs the machine in a Worker, paced at N MIPS
 disk/              image.fs + boot.rim, copied from pdp7-unix/build
-server.mjs         static server (launch.json entry `pdp7-tty`, port 8092)
 test/              node test/boot-test.mjs, node test/io-test.mjs
 ```
 
@@ -19,13 +16,14 @@ Semantics are ported from open-simh `PDP18B` (`pdp18b_cpu.c`, `pdp18b_stddev.c`,
 
 ## Run
 
-    node emulators/pdp7/server.mjs 8092     # then open http://localhost:8092/
+In the browser it runs inside 3d-web's PDP-7 exhibit (`3d-web/pdp-7.html`, served by `imac-3d`): `3d-web/src/pdp7/pdp7.js` is a copy of `src/pdp7.js`, and `3d-web/vms/pdp7-unix/` holds a copy of `disk/`. Copy both across after changing them here.
+
     node emulators/pdp7/test/boot-test.mjs  # boot, log in (ken/ken), ls
     node emulators/pdp7/test/io-test.mjs    # cat, cp (disk write), cat
 
 Rebuild the disk after changing pdp7-unix: `make -C external-sources/pdp7-unix`,
-then copy `build/image.fs` and `build/boot.rim` into `disk/`. Disk writes stay in
-memory (use "Save disk" to download the image).
+then copy `build/image.fs` and `build/boot.rim` into `disk/` and `3d-web/vms/pdp7-unix/`.
+Disk writes stay in memory.
 
 ## Teletype interface (for wiring up real hardware later)
 
