@@ -1,0 +1,13 @@
+[package]
+name = "computeum-server"
+version = "0.1.0"
+edition = "2021"
+description = "Static file server for the 3D page: COOP/COEP headers, Range requests, cache rules. No dependencies."
+
+# No crates on purpose: nothing to audit or update beyond the Rust standard library.
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true

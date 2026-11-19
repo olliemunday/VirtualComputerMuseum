@@ -1,0 +1,496 @@
+diff --git a/src/app/Mac.tsx b/src/app/Mac.tsx
+index 11e3657..da756b6 100644
+--- a/src/app/Mac.tsx
++++ b/src/app/Mac.tsx
+@@ -264,6 +264,13 @@ export default function Mac({
+             window.parent.postMessage(event, "*");
+         };
+ 
++        // ?screen_update_rows=true (with screen_update_messages) sends just
++        // the changed rows of each frame; see embed-types.ts.
++        const screenUpdateRows =
++            screenUpdateMessages &&
++            !screenUpdateInterval &&
++            new URLSearchParams(location.search).get("screen_update_rows") ===
++                "true";
+         const screenSampler = createFrameSampler<ImageData>(
+             screenUpdateInterval ?? 0,
+             ({data, width, height}) => {
+@@ -434,9 +441,29 @@ export default function Mac({
+                 emulatorDidMakeFileLoadingProgress(emulator, progress) {
+                     setEmulatorFileLoadingProgress(progress);
+                 },
+-                emulatorDidDrawScreen(emulator, imageData) {
++                emulatorDidDrawScreen(emulator, imageData, dirtyRows) {
+                     handleScreenRecordingFrame(imageData);
+-                    if (screenUpdateMessages) {
++                    if (screenUpdateRows) {
++                        // Only the rows that changed, with no per-frame
++                        // work on the rest of the screen.
++                        const {width, height} = imageData;
++                        const top = dirtyRows?.top ?? 0;
++                        const bottom = Math.min(
++                            dirtyRows?.bottom ?? height,
++                            height
++                        );
++                        sendEmbedNotification({
++                            type: "emulator_screen",
++                            data: imageData.data.slice(
++                                top * width * 4,
++                                bottom * width * 4
++                            ),
++                            width,
++                            height,
++                            top,
++                            bottom,
++                        });
++                    } else if (screenUpdateMessages) {
+                         screenSampler.push(imageData);
+                     }
+                 },
+@@ -480,6 +507,9 @@ export default function Mac({
+                     case "emulator_unpause":
+                         emulator.unpause();
+                         break;
++                    case "emulator_audio_resume":
++                        emulator.resumeAudio();
++                        break;
+                     case "emulator_mouse_move": {
+                         const {x, y, deltaX, deltaY} = event;
+                         emulator.handleExternalInput({
+@@ -1470,6 +1500,10 @@ function useInitialScreenSize(runDef: RunDef): {width: number; height: number} {
+         switch (screenSizeProp) {
+             case undefined:
+             case "auto": {
++                const preferred = runDef.disks[0]?.preferredScreenSize;
++                if (preferred) {
++                    return preferred;
++                }
+                 const availableWidth =
+                     windowWidth - MEDIUM_BEZEL_WIDTH_THRESHOLD;
+                 const availableHeight =
+@@ -1487,7 +1521,13 @@ function useInitialScreenSize(runDef: RunDef): {width: number; height: number} {
+             case "fullscreen":
+                 return {width: screenWidth, height: screenHeight};
+         }
+-    }, [machine, screenSizeProp, screenScaleProp, supportedScreenSizes]);
++    }, [
++        machine,
++        runDef.disks,
++        screenSizeProp,
++        screenScaleProp,
++        supportedScreenSizes,
++    ]);
+ }
+ 
+ // Touch capability controls whether to offer the Trackpad button. Its selected
+diff --git a/src/defs/disks.ts b/src/defs/disks.ts
+index a7c2f90..a056ed0 100644
+--- a/src/defs/disks.ts
++++ b/src/defs/disks.ts
+@@ -61,6 +61,7 @@ export type SystemDiskDef = EmulatorDiskDef & {
+     description: string;
+     preferredMachine: MachineDef;
+     preferredRAMSize?: MachineDefRAMSize;
++    preferredScreenSize?: {width: number; height: number};
+     // Use host time for DingusPPC timers to keep guest input timing reliable.
+     preferredRealtime?: boolean;
+     appleTalkSupported?: boolean;
+@@ -1122,7 +1123,11 @@ export const MAC_OS_X_10_1_5: SystemDiskDef = {
+         6730, 6734, 7484, 7488, 8626, 8627, 8709, 8722, 8723, 8724, 8725, 8837,
+         8961, 8964, 8969, 8988, 9296, 9604, 9605, 9606, 9607, 9912, 9913, 9914,
+     ],
+-    preferredMachine: POWER_MACINTOSH_G3_BEIGE,
++    preferredMachine: POWER_MACINTOSH_G4_PEARPC,
++    preferredRAMSize: "256M",
++    preferredScreenSize: {width: 1024, height: 768},
++    // The local checkout does not include the Infinite HD library image.
++    infiniteHdVariant: "none",
+     appearance: "Aqua",
+     generatedSpec: () => import("@/Data/Mac OS X 10.1.5 HD.dsk.json"),
+     extraMachineFiles: dppcExtraMachineFiles,
+diff --git a/src/embed-types.ts b/src/embed-types.ts
+index e3df2d3..4a6d6c6 100644
+--- a/src/embed-types.ts
++++ b/src/embed-types.ts
+@@ -6,6 +6,13 @@ export type EmbedControlEvent =
+     | {
+           type: "emulator_unpause";
+       }
++    | {
++          /**
++           * Send from a click or key press in the embedding page: starts
++           * sound output that the browser is holding back for a gesture.
++           */
++          type: "emulator_audio_resume";
++      }
+     | {
+           type: "emulator_mouse_move";
+           /**
+@@ -63,4 +70,11 @@ export type EmbedNotificationEvent =
+           data: Uint8ClampedArray<ArrayBuffer>;
+           width: number;
+           height: number;
++          /**
++           * Only with screen_update_rows=true: data holds just rows
++           * [top, bottom) of the RGBA screen (alpha is not meaningful), and
++           * the other rows are unchanged since the previous message.
++           */
++          top?: number;
++          bottom?: number;
+       };
+diff --git a/src/emulator/common/common.ts b/src/emulator/common/common.ts
+index 8eeedbd..5d49649 100644
+--- a/src/emulator/common/common.ts
++++ b/src/emulator/common/common.ts
+@@ -380,26 +380,48 @@ export function updateInputBufferWithEvents(
+     // currently only one key event can be sent per sync
+     // TODO: better key handling code
+     const remainingEvents: EmulatorInputEvent[] = [];
++    let deferRest = false;
+     for (const inputEvent of inputEvents) {
++        if (deferRest) {
++            remainingEvents.push(inputEvent);
++            continue;
++        }
+         switch (inputEvent.type) {
+             case "mousemove":
+-                if (hasMousePosition) {
+-                    break;
+-                }
++                // Several moves can queue up between syncs: report the
++                // latest position and the sum of the deltas (emulators with
++                // relative mice would otherwise lose movement).
+                 hasMousePosition = true;
+                 mousePositionX = inputEvent.x;
+                 mousePositionY = inputEvent.y;
+-                mouseDeltaX = inputEvent.deltaX;
+-                mouseDeltaY = inputEvent.deltaY;
++                mouseDeltaX += inputEvent.deltaX;
++                mouseDeltaY += inputEvent.deltaY;
+                 break;
+             case "mousedown":
+-            case "mouseup":
++            case "mouseup": {
++                // Only one state change per button per sync: if the emulator
++                // has not consumed the previous buffer yet, a queued
++                // mousedown + mouseup would otherwise collapse into a single
++                // "up" and the click would be lost. Everything after the
++                // conflict waits for the next sync, keeping event order.
++                const state = inputEvent.type === "mousedown" ? 1 : 0;
+                 if (inputEvent.button === 2) {
+-                    mouseButton2State = inputEvent.type === "mousedown" ? 1 : 0;
++                    if (mouseButton2State !== -1 && mouseButton2State !== state) {
++                        remainingEvents.push(inputEvent);
++                        deferRest = true;
++                        break;
++                    }
++                    mouseButton2State = state;
+                 } else {
+-                    mouseButtonState = inputEvent.type === "mousedown" ? 1 : 0;
++                    if (mouseButtonState !== -1 && mouseButtonState !== state) {
++                        remainingEvents.push(inputEvent);
++                        deferRest = true;
++                        break;
++                    }
++                    mouseButtonState = state;
+                 }
+                 break;
++            }
+             case "keydown":
+             case "keyup":
+                 if (hasKeyEvent) {
+diff --git a/src/emulator/ui/audio.ts b/src/emulator/ui/audio.ts
+index 6f7e291..801cafb 100644
+--- a/src/emulator/ui/audio.ts
++++ b/src/emulator/ui/audio.ts
+@@ -105,6 +105,13 @@ export abstract class EmulatorAudio {
+         void this.#audioContext?.resume();
+     };
+ 
++    /** Starts a suspended context; for gestures that reach us indirectly (embedding page). */
++    resume() {
++        if (this.#audioContext?.state === "suspended") {
++            void this.#audioContext.resume().catch(() => {});
++        }
++    }
++
+     #handleAudioContextRunning() {
+         this.resetAudioBuffer();
+         this.#input.handleInput({type: "audio-context-running"});
+diff --git a/src/emulator/ui/config.ts b/src/emulator/ui/config.ts
+index 94022b3..a51c8b6 100644
+--- a/src/emulator/ui/config.ts
++++ b/src/emulator/ui/config.ts
+@@ -117,8 +117,28 @@ export function configToDingusPPCArgs(
+     }
+ ): string[] {
+     const args = ["--bootrom", romFileName];
++    // Local G4 experiment (dingusppc g4 branch): opt-in URL overrides.
++    // ?dppc_cpu=7400|7410 selects a G4 CPU on the iMac G3 machine and
++    // ?dppc_realtime=true forces host-clock timers.
++    const dppcParams = new URLSearchParams(globalThis.location?.search ?? "");
++    const dppcCpu = dppcParams.get("dppc_cpu");
+     const bootDisk = config.disks[0];
+-    if (bootDisk && isSystemDiskDef(bootDisk) && bootDisk.preferredRealtime) {
++    // Timing mode. The G4 experiment (?dppc_cpu=...) defaults to realtime so
++    // guest time follows the wall clock (animations run at real speed);
++    // ?dppc_paced=true or a --deterministic dppc_args override it.
++    const dppcDeterministic = (dppcParams.get("dppc_args") ?? "").includes(
++        "--deterministic"
++    );
++    if (dppcParams.get("dppc_paced") === "true") {
++        // ?dppc_paced=true: instruction-timed busy work, guest naps sleep in
++        // host time (fast boot, low idle CPU).
++        args.push("--paced");
++    } else if (
++        !dppcDeterministic &&
++        (dppcParams.get("dppc_realtime") === "true" ||
++            (dppcCpu && dppcParams.get("dppc_realtime") !== "false") ||
++            (bootDisk && isSystemDiskDef(bootDisk) && bootDisk.preferredRealtime))
++    ) {
+         args.push("--realtime");
+     }
+     if (config.flags.blueSCSI) {
+@@ -208,6 +228,9 @@ export function configToDingusPPCArgs(
+         case IMAC_G3: {
+             args.push("--machine", "imacg3");
+             args.push("--gfxmem_size", "8");
++            if (dppcCpu) {
++                args.push("--cpu", dppcCpu);
++            }
+             // Pre-select the appropriate partition to avoid a flashing question
+             // mark when booting from classic bare HFS partitions. We rely on
+             // DingusPPC wrapping them with all-drivers header via MetaImgFile.
+@@ -230,11 +253,21 @@ export function configToDingusPPCArgs(
+         }
+     }
+ 
+-    const monitorId = configMonitorId(config);
+-    if (monitorId) {
++    // ?dppc_args=... appends raw space-separated arguments (local experiments).
++    const dppcExtra = dppcParams.get("dppc_args");
++    // The iMac's built-in display has no Apple sense lines (code 7 = none); it is identified
++    // over DDC, and a sense code would hold the DDC lines low and hide the EDID.
++    const monitorId =
++        config.machine === IMAC_G3 ? "7" : configMonitorId(config);
++    // An explicit --mon_id in dppc_args replaces the one derived from the screen size.
++    if (monitorId && !dppcExtra?.split(" ").includes("--mon_id")) {
+         args.push("--mon_id", monitorId);
+     }
+ 
++    if (dppcExtra) {
++        args.push(...dppcExtra.split(" ").filter(a => a.length > 0));
++    }
++
+     return args;
+ }
+ export function configToPreviousConfig(
+diff --git a/src/emulator/ui/ui.ts b/src/emulator/ui/ui.ts
+index 83226bd..636bc9b 100644
+--- a/src/emulator/ui/ui.ts
++++ b/src/emulator/ui/ui.ts
+@@ -160,7 +160,12 @@ export interface EmulatorDelegate {
+         emulator: Emulator,
+         progress: EmulatorFileLoadingProgress
+     ): void;
+-    emulatorDidDrawScreen?(emulator: Emulator, data: ImageData): void;
++    /** dirtyRows is the range of rows that changed, when it is known. */
++    emulatorDidDrawScreen?(
++        emulator: Emulator,
++        data: ImageData,
++        dirtyRows?: {top: number; bottom: number}
++    ): void;
+ }
+ 
+ export type EmulatorFallbackCommandSender = (
+@@ -641,9 +646,18 @@ export class Emulator {
+         this.#input.handleInput({type: "unpause"});
+     }
+ 
++    resumeAudio() {
++        this.#audio.resume();
++    }
++
+     handleExternalInput(
+         event: EmulatorMouseEvent | {type: "keydown" | "keyup"; code: string}
+     ) {
++        // An embedding page forwards the user's clicks and key presses; the frame itself
++        // never gets a gesture, so this is the only chance to start a suspended AudioContext.
++        if (event.type === "mousedown" || event.type === "keydown") {
++            this.#audio.resume();
++        }
+         switch (event.type) {
+             case "mousedown":
+             case "mouseup":
+@@ -1219,8 +1233,17 @@ export class Emulator {
+         if (!imageData) {
+             return;
+         }
+-        this.#screenImageData.data.set(imageData);
+         const dirtyRect = this.#video.consumeBlitRect();
++        const dst = this.#screenImageData.data;
++        if (dirtyRect && imageData.length === dst.length) {
++            // Copy only the rows that changed.
++            const pitch = this.#screenImageData.width * 4;
++            const start = dirtyRect.top * pitch;
++            const end = Math.min(dirtyRect.bottom * pitch, dst.length);
++            dst.set(imageData.subarray(start, end), start);
++        } else {
++            dst.set(imageData);
++        }
+         if (dirtyRect) {
+             this.#screenCanvasContext.putImageData(
+                 this.#screenImageData,
+@@ -1234,7 +1257,13 @@ export class Emulator {
+         } else {
+             this.#screenCanvasContext.putImageData(this.#screenImageData, 0, 0);
+         }
+-        this.#delegate?.emulatorDidDrawScreen?.(this, this.#screenImageData);
++        this.#delegate?.emulatorDidDrawScreen?.(
++            this,
++            this.#screenImageData,
++            dirtyRect && imageData.length === dst.length
++                ? {top: dirtyRect.top, bottom: dirtyRect.bottom}
++                : undefined
++        );
+     }
+ 
+     #clearScreen() {
+diff --git a/src/emulator/ui/video.ts b/src/emulator/ui/video.ts
+index 3a9532b..fbc5813 100644
+--- a/src/emulator/ui/video.ts
++++ b/src/emulator/ui/video.ts
+@@ -24,6 +24,7 @@ export class SharedMemoryEmulatorVideo implements EmulatorVideo {
+     #videoModeBuffer = new SharedArrayBuffer(VIDEO_MODE_BUFFER_SIZE * 4);
+     #videoModeBufferView = new Int32Array(this.#videoModeBuffer);
+     #lastBlitRect?: EmulatorWorkerVideoBlitRect;
++    #fullBlitPending = false;
+ 
+     constructor(config: EmulatorConfig) {
+         this.#config = config;
+@@ -55,6 +56,8 @@ export class SharedMemoryEmulatorVideo implements EmulatorVideo {
+         // via the SharedArrayBuffer.
+         const {rect} = blitData;
+         if (!rect) {
++            // A blit without a rect covers the whole screen.
++            this.#fullBlitPending = true;
+             return;
+         }
+         if (!this.#lastBlitRect) {
+@@ -70,8 +73,9 @@ export class SharedMemoryEmulatorVideo implements EmulatorVideo {
+     }
+ 
+     consumeBlitRect(): EmulatorWorkerVideoBlitRect | undefined {
+-        const rect = this.#lastBlitRect;
++        const rect = this.#fullBlitPending ? undefined : this.#lastBlitRect;
+         this.#lastBlitRect = undefined;
++        this.#fullBlitPending = false;
+         return rect;
+     }
+ }
+diff --git a/src/emulator/worker/chunked-disk.ts b/src/emulator/worker/chunked-disk.ts
+index 90046d0..4b3c17a 100644
+--- a/src/emulator/worker/chunked-disk.ts
++++ b/src/emulator/worker/chunked-disk.ts
+@@ -143,11 +143,15 @@ export class EmulatorWorkerChunkedDisk implements EmulatorWorkerDisk {
+         const xhr = new XMLHttpRequest();
+         xhr.responseType = "arraybuffer";
+         xhr.open("GET", chunkUrl, false);
++        // time spent waiting for chunks, for benchmarks (DPPC_BENCH_SECS)
++        const sendStart = performance.now();
+         try {
+             xhr.send();
+         } catch (e) {
+             return {error: `Error: ${String(e)}`, chunkUrl};
+         }
++        const g = globalThis as {__dppcChunkMs?: number};
++        g.__dppcChunkMs = (g.__dppcChunkMs ?? 0) + performance.now() - sendStart;
+         if (xhr.status !== 200) {
+             return {
+                 error: `HTTP status ${xhr.status}: (${xhr.statusText}`,
+diff --git a/src/emulator/worker/video.ts b/src/emulator/worker/video.ts
+index b390a59..47fe37f 100644
+--- a/src/emulator/worker/video.ts
++++ b/src/emulator/worker/video.ts
+@@ -6,7 +6,11 @@ import {
+ } from "@/emulator/common/common";
+ 
+ export interface EmulatorWorkerVideo {
+-    blit(data: Uint8Array, rect?: EmulatorWorkerVideoBlitRect): void;
++    blit(
++        data: Uint8Array,
++        rect?: EmulatorWorkerVideoBlitRect,
++        pitch?: number
++    ): void;
+ }
+ 
+ export type EmulatorWorkerVideoBlitSender = (
+@@ -36,9 +40,25 @@ export class SharedMemoryEmulatorWorkerVideo implements EmulatorWorkerVideo {
+         this.#blitSender = blitSender;
+     }
+ 
+-    blit(data: Uint8Array, rect?: EmulatorWorkerVideoBlitRect) {
+-        this.#videoModeBufferView[0] = data.length;
+-        this.#screenBufferView.set(data);
++    blit(
++        data: Uint8Array,
++        rect?: EmulatorWorkerVideoBlitRect,
++        pitch?: number
++    ) {
++        if (
++            rect &&
++            pitch &&
++            this.#videoModeBufferView[0] === data.length &&
++            rect.bottom * pitch <= data.length
++        ) {
++            // Only the dirty band of rows changed; copy just that.
++            const start = rect.top * pitch;
++            const end = rect.bottom * pitch;
++            this.#screenBufferView.set(data.subarray(start, end), start);
++        } else {
++            this.#videoModeBufferView[0] = data.length;
++            this.#screenBufferView.set(data);
++        }
+         this.#blitSender({type: "shared-memory", rect});
+     }
+ }
+diff --git a/src/emulator/worker/worker.ts b/src/emulator/worker/worker.ts
+index 92d9201..17bfd48 100644
+--- a/src/emulator/worker/worker.ts
++++ b/src/emulator/worker/worker.ts
+@@ -312,14 +312,19 @@ class EmulatorWorkerApi {
+         return !this.#usesFrameRequests || this.#input.consumeFrameRequest();
+     }
+ 
+-    blit(bufPtr: number, bufSize: number, rect?: EmulatorWorkerVideoBlitRect) {
++    blit(
++        bufPtr: number,
++        bufSize: number,
++        rect?: EmulatorWorkerVideoBlitRect,
++        pitch?: number
++    ) {
+         this.#lastBlitFrameId++;
+         if (bufPtr) {
+             const data = this.#emscriptenModule.HEAPU8.subarray(
+                 bufPtr,
+                 bufPtr + bufSize
+             );
+-            this.#video.blit(data, rect);
++            this.#video.blit(data, rect, pitch);
+         }
+         const now = performance.now();
+         this.#nextExpectedBlitTime = now + 16;
+diff --git a/vite.config.ts b/vite.config.ts
+index 6d27071..9ed5ecc 100644
+--- a/vite.config.ts
++++ b/vite.config.ts
+@@ -5,6 +5,8 @@ const headers = {
+     // Allow SharedArrayBuffer to work locally
+     "Cross-Origin-Opener-Policy": "same-origin",
+     "Cross-Origin-Embedder-Policy": "require-corp",
++    // Let other local cross-origin-isolated pages (the 3d-web scene) frame /embed.
++    "Cross-Origin-Resource-Policy": "cross-origin",
+     // Allow the service worker to intercept all paths, even when
+     // initiated from a year subpath.
+     "Service-Worker-Allowed": "/",

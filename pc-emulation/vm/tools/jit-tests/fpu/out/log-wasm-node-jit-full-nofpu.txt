@@ -1,0 +1,109 @@
+#
+# 86Box v7.0 logfile, created 2026/11/16 21:20:45
+#
+# Portable mode enabled.
+# Emulator path: ./
+# Global configuration file: ./86box_global.cfg
+# VM: fputestvm.iKRJb3inw7
+#
+# Configuration file: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.iKRJb3inw7/86box.cfg
+#
+
+# Userfiles path: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.iKRJb3inw7/
+# ROM path: /Volumes/Extreme Pro/Projects/Virtual iMac/external-sources/86boxroms/
+# ROM path: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.iKRJb3inw7/roms/
+# ROM path: /Volumes/Extreme Pro/Projects/Virtual iMac/external-sources/86Box/build/wasm-node-jit/src/./roms/
+# Asset path: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.iKRJb3inw7/assets/
+# Asset path: /Volumes/Extreme Pro/Projects/Virtual iMac/external-sources/86Box/build/wasm-node-jit/src/./assets/
+bench t=    1s  step    570.7 ms  speed   175%  720x400
+bench t=    2s  step    176.2 ms  speed   568%  640x350
+bench t=    3s  step    103.9 ms  speed   962%  640x350
+bench t=    4s  step    203.3 ms  speed   492%  720x400
+bench t=    5s  step    142.5 ms  speed   702%  720x400
+bench t=    6s  step    215.8 ms  speed   463%  720x400
+bench t=    7s  step    865.6 ms  speed   116%  720x400
+bench t=    8s  step    247.4 ms  speed   404%  720x400
+bench t=    9s  step    150.5 ms  speed   664%  720x400
+bench t=   10s  step    157.1 ms  speed   636%  720x400
+bench t=   11s  step    145.1 ms  speed   689%  720x400
+bench t=   12s  step    154.7 ms  speed   646%  720x400
+bench t=   13s  step    154.2 ms  speed   649%  720x400
+bench t=   14s  step    159.3 ms  speed   628%  720x400
+bench t=   15s  step    171.7 ms  speed   582%  720x400
+bench t=   16s  step    170.6 ms  speed   586%  720x400
+bench t=   17s  step    156.8 ms  speed   638%  720x400
+bench t=   18s  step    187.3 ms  speed   534%  720x400
+bench t=   19s  step    150.1 ms  speed   666%  720x400
+bench t=   20s  step    159.9 ms  speed   626%  720x400
+bench t=   21s  step    185.0 ms  speed   541%  720x400
+bench t=   22s  step    164.3 ms  speed   609%  720x400
+bench t=   23s  step    161.6 ms  speed   619%  720x400
+bench t=   24s  step    187.5 ms  speed   533%  720x400
+bench t=   25s  step    156.0 ms  speed   641%  720x400
+bench t=   26s  step    172.0 ms  speed   581%  720x400
+bench t=   27s  step    170.7 ms  speed   586%  720x400
+bench t=   28s  step    176.7 ms  speed   566%  720x400
+bench t=   29s  step    157.7 ms  speed   634%  720x400
+bench t=   30s  step    162.3 ms  speed   616%  720x400
+bench t=   31s  step    177.8 ms  speed   563%  720x400
+bench t=   32s  step    170.2 ms  speed   588%  720x400
+bench t=   33s  step    181.4 ms  speed   551%  720x400
+bench t=   34s  step    224.0 ms  speed   446%  720x400
+bench t=   35s  step    168.5 ms  speed   593%  720x400
+bench t=   36s  step    216.0 ms  speed   463%  720x400
+bench t=   37s  step    176.1 ms  speed   568%  720x400
+bench t=   38s  step    159.7 ms  speed   626%  720x400
+bench t=   39s  step    191.5 ms  speed   522%  720x400
+bench t=   40s  step    155.2 ms  speed   644%  720x400
+bench t=   41s  step    146.4 ms  speed   683%  720x400
+bench t=   42s  step    140.9 ms  speed   710%  720x400
+bench t=   43s  step    156.7 ms  speed   638%  720x400
+bench t=   44s  step    149.5 ms  speed   669%  720x400
+bench t=   45s  step    168.1 ms  speed   595%  720x400
+bench t=   46s  step    151.1 ms  speed   662%  720x400
+bench t=   47s  step    153.4 ms  speed   652%  720x400
+bench t=   48s  step    153.2 ms  speed   653%  720x400
+bench t=   49s  step    173.1 ms  speed   578%  720x400
+bench t=   50s  step    160.1 ms  speed   625%  720x400
+bench t=   51s  step    152.7 ms  speed   655%  720x400
+bench t=   52s  step    156.0 ms  speed   641%  720x400
+bench t=   53s  step    152.4 ms  speed   656%  720x400
+bench t=   54s  step    143.4 ms  speed   697%  720x400
+bench t=   55s  step    131.0 ms  speed   763%  720x400
+bench t=   56s  step    182.5 ms  speed   548%  720x400
+bench t=   57s  step    152.9 ms  speed   654%  720x400
+bench t=   58s  step    116.3 ms  speed   859%  720x400
+bench t=   59s  step    125.3 ms  speed   798%  720x400
+bench t=   60s  step    120.7 ms  speed   828%  720x400
+bench TOTAL: 60 emulated s in 10.9 wall s = 548% of real time
+wasm jit: blocks compiled 1256, left to the interpreter 112
+wasm jit:   uop disabled         112
+wasm jit: block runs compiled 94915172 (98.6%), interpreted 1327195
+wasm jit: modules instantiated 96 (avg 13831 bytes), table slots live 776 (peak 776), table size 14572
+wasm jit: batches 96 (avg 13.1 blocks), pending blocks dropped 44
+wasm jit: compile time not measured (WASM_JIT_TIMING=1)
+wasm jit: missing uops (blocks containing it / blocks where it is the only one missing):
+wasm jit:   8b FP_ENTER_ORDERED              112        2
+wasm jit:   49 MEM_LOAD_DOUBLE                89        0
+wasm jit:   4b MEM_STORE_DOUBLE               76        0
+wasm jit:   47 MEM_LOAD_SINGLE                36        0
+wasm jit:   ce FCMP_JWITHIN_DEST              32        0
+wasm jit:   27 MOV_INT_DOUBLE_64              30        0
+wasm jit:   26 MOV_INT_DOUBLE                 27        0
+wasm jit:   d0 FP_CONTROL_SET                 27        0
+wasm jit:   d4 FCOM_CHKCOP                    22        0
+wasm jit:   25 MOV_DOUBLE_INT                 18        0
+wasm jit:   8a FROUND_S                       13        0
+wasm jit:   81 FADD                           10        0
+wasm jit:   83 FMUL                           10        0
+wasm jit:   85 FCOM                            9        0
+wasm jit:   d2 FDIV_FLAGS_JSLOW_DEST           8        0
+wasm jit:   84 FDIV                            8        0
+wasm jit:   4a MEM_STORE_SINGLE                8        0
+wasm jit:   d1 FDIV_JSLOW_DEST                 8        0
+wasm jit:   86 FABS                            5        0
+wasm jit:   87 FCHS                            5        0
+wasm jit:   82 FSUB                            4        0
+wasm jit:   89 FSQRT                           2        0
+wasm jit: links on: hit 18127640 (19.1% of compiled runs), miss 76770366 (key 83805, changed 9, event 44175830, time 32510676, block 46)
+sound: 3000 chunks, 2879936 frames at 48000 Hz (60.0 s), 0 dropped, 0 underruns; stream stalls: wt 1 cd 1 fdd 159 hdd 160 ym2151 1 midi 1

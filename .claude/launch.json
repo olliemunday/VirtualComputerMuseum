@@ -1,0 +1,51 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "imac-3d",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "/Volumes/Extreme Pro/Projects/Virtual iMac/3d-web/run.sh",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "infinite-mac",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "external-sources/infinite-mac",
+        "run",
+        "start"
+      ],
+      "port": 3127
+    },
+    {
+      "name": "vm-lan",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "mac-emulation/vm/lan-proxy.mjs"
+      ],
+      "port": 8443
+    },
+    {
+      "name": "iphone4-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "iphone4-web/server.mjs",
+        "8090"
+      ],
+      "port": 8090
+    },
+    {
+      "name": "pdp7-tty",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "pdp7-emulation/server.mjs",
+        "8092"
+      ],
+      "port": 8092
+    }
+  ]
+}

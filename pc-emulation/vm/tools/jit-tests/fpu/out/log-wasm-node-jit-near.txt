@@ -1,0 +1,85 @@
+#
+# 86Box v7.0 logfile, created 2026/11/16 21:20:57
+#
+# Portable mode enabled.
+# Emulator path: ./
+# Global configuration file: ./86box_global.cfg
+# VM: fputestvm.W4SP3Hjqek
+#
+# Configuration file: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.W4SP3Hjqek/86box.cfg
+#
+
+# Userfiles path: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.W4SP3Hjqek/
+# ROM path: /Volumes/Extreme Pro/Projects/Virtual iMac/external-sources/86boxroms/
+# ROM path: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.W4SP3Hjqek/roms/
+# ROM path: /Volumes/Extreme Pro/Projects/Virtual iMac/external-sources/86Box/build/wasm-node-jit/src/./roms/
+# Asset path: /var/folders/kw/ftd0lf8n78l777ln14blfbpr0000gn/T/fputestvm.W4SP3Hjqek/assets/
+# Asset path: /Volumes/Extreme Pro/Projects/Virtual iMac/external-sources/86Box/build/wasm-node-jit/src/./assets/
+bench t=    1s  step    599.4 ms  speed   167%  640x350
+bench t=    2s  step    151.0 ms  speed   662%  640x350
+bench t=    3s  step    109.1 ms  speed   916%  640x350
+bench t=    4s  step    179.7 ms  speed   556%  720x400
+bench t=    5s  step    148.4 ms  speed   674%  720x400
+bench t=    6s  step    192.0 ms  speed   521%  720x400
+bench t=    7s  step    306.4 ms  speed   326%  720x400
+bench t=    8s  step    163.9 ms  speed   610%  720x400
+bench t=    9s  step    164.7 ms  speed   607%  720x400
+bench t=   10s  step    161.5 ms  speed   619%  720x400
+bench t=   11s  step    167.3 ms  speed   598%  720x400
+bench t=   12s  step    172.0 ms  speed   581%  720x400
+bench t=   13s  step    165.4 ms  speed   605%  720x400
+bench t=   14s  step    162.3 ms  speed   616%  720x400
+bench t=   15s  step    153.8 ms  speed   650%  720x400
+bench t=   16s  step    168.3 ms  speed   594%  720x400
+bench t=   17s  step    207.8 ms  speed   481%  720x400
+bench t=   18s  step    161.7 ms  speed   618%  720x400
+bench t=   19s  step    204.4 ms  speed   489%  720x400
+bench t=   20s  step    156.5 ms  speed   639%  720x400
+bench t=   21s  step    159.0 ms  speed   629%  720x400
+bench t=   22s  step    169.2 ms  speed   591%  720x400
+bench t=   23s  step    163.5 ms  speed   612%  720x400
+bench t=   24s  step    166.8 ms  speed   599%  720x400
+bench t=   25s  step    165.6 ms  speed   604%  720x400
+bench t=   26s  step    158.8 ms  speed   630%  720x400
+bench t=   27s  step    151.0 ms  speed   662%  720x400
+bench t=   28s  step    158.4 ms  speed   631%  720x400
+bench t=   29s  step    158.7 ms  speed   630%  720x400
+bench t=   30s  step    152.4 ms  speed   656%  720x400
+bench t=   31s  step    158.7 ms  speed   630%  720x400
+bench t=   32s  step    153.8 ms  speed   650%  720x400
+bench t=   33s  step    151.9 ms  speed   658%  720x400
+bench t=   34s  step    166.5 ms  speed   601%  720x400
+bench t=   35s  step    153.1 ms  speed   653%  720x400
+bench t=   36s  step    145.7 ms  speed   686%  720x400
+bench t=   37s  step    156.8 ms  speed   638%  720x400
+bench t=   38s  step    146.0 ms  speed   685%  720x400
+bench t=   39s  step    150.1 ms  speed   666%  720x400
+bench t=   40s  step    149.8 ms  speed   667%  720x400
+bench t=   41s  step    144.8 ms  speed   691%  720x400
+bench t=   42s  step    144.6 ms  speed   692%  720x400
+bench t=   43s  step    140.1 ms  speed   714%  720x400
+bench t=   44s  step    147.9 ms  speed   676%  720x400
+bench t=   45s  step    151.7 ms  speed   659%  720x400
+bench t=   46s  step    157.6 ms  speed   635%  720x400
+bench t=   47s  step    160.4 ms  speed   623%  720x400
+bench t=   48s  step    163.1 ms  speed   613%  720x400
+bench t=   49s  step    145.5 ms  speed   687%  720x400
+bench t=   50s  step    165.4 ms  speed   605%  720x400
+bench t=   51s  step    156.3 ms  speed   640%  720x400
+bench t=   52s  step    163.5 ms  speed   611%  720x400
+bench t=   53s  step    194.7 ms  speed   514%  720x400
+bench t=   54s  step    157.0 ms  speed   637%  720x400
+bench t=   55s  step    151.3 ms  speed   661%  720x400
+bench t=   56s  step    188.2 ms  speed   531%  720x400
+bench t=   57s  step    148.4 ms  speed   674%  720x400
+bench t=   58s  step    130.8 ms  speed   764%  720x400
+bench t=   59s  step    135.7 ms  speed   737%  720x400
+bench t=   60s  step    134.7 ms  speed   742%  720x400
+bench TOTAL: 60 emulated s in 10.1 wall s = 593% of real time
+wasm jit: blocks compiled 1325, left to the interpreter 0
+wasm jit: block runs compiled 96484259 (98.9%), interpreted 1025481
+wasm jit: modules instantiated 97 (avg 18960 bytes), table slots live 845 (peak 845), table size 14572
+wasm jit: batches 97 (avg 13.7 blocks), pending blocks dropped 44
+wasm jit: compile time not measured (WASM_JIT_TIMING=1)
+wasm jit: links on: hit 18469449 (19.1% of compiled runs), miss 77997767 (key 111799, changed 9, event 44920399, time 32965480, block 80)
+sound: 3000 chunks, 2879936 frames at 48000 Hz (60.0 s), 0 dropped, 0 underruns; stream stalls: wt 1 cd 1 fdd 159 hdd 159 ym2151 1 midi 1

@@ -1,0 +1,23 @@
+<!doctype html>
+<!--
+  The GameCube's emulator page, loaded by 3d-web (src/gamecube.ts) in a hidden same-origin iframe.
+  It runs dolphin_web's own engine (src/core-host.js and the prebuilt core, copied beside this file by
+  ../package.sh) with no UI. Settings come from this page's query string, which is how the engine reads
+  every option; 3d-web builds it from its GameCubeConfig. The 3D page drives it through
+  window.dolphinEmbed (embed.js) and copies the canvas onto the model's screen.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>GameCube</title>
+    <style>
+      html, body { margin: 0; background: #000; overflow: hidden; }
+      /* The engine sizes its own drawing buffer; this is only the element's layout size. */
+      canvas { display: block; width: 640px; height: 480px; }
+    </style>
+  </head>
+  <body>
+    <canvas id="screen" width="640" height="480"></canvas>
+    <script type="module" src="./embed.js"></script>
+  </body>
+</html>

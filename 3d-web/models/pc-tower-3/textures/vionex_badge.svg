@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2048" height="704" viewBox="0 0 2048 704">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1f3f2"/>
+      <stop offset="0.12" stop-color="#c7cdce"/>
+      <stop offset="0.47" stop-color="#e1e5e4"/>
+      <stop offset="0.8" stop-color="#b8c0c1"/>
+      <stop offset="1" stop-color="#e1e5e4"/>
+    </linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.46" stop-color="#b0babc"/>
+      <stop offset="0.55" stop-color="#65737b"/>
+      <stop offset="1" stop-color="#d9dfe0"/>
+    </linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2b9d9d"/>
+      <stop offset="1" stop-color="#12616f"/>
+    </linearGradient>
+    <pattern id="brush" width="7" height="19" patternUnits="userSpaceOnUse">
+      <path d="M0 2H7 M0 9H7 M0 17H7" stroke="#ffffff" stroke-width="1" opacity="0.15"/>
+      <path d="M0 5H7 M0 13H7" stroke="#394e59" stroke-width="1" opacity="0.055"/>
+    </pattern>
+    <clipPath id="badgeClip"><rect x="6" y="6" width="2036" height="692" rx="46"/></clipPath>
+  </defs>
+  <rect x="6" y="6" width="2036" height="692" rx="46" fill="url(#metal)" stroke="url(#rim)" stroke-width="12"/>
+  <rect x="29" y="29" width="1990" height="646" rx="29" fill="none" stroke="#53646e" stroke-width="5"/>
+  <rect x="38" y="38" width="1972" height="628" rx="23" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.75"/>
+  <rect x="6" y="6" width="2036" height="692" rx="46" fill="url(#brush)"/>
+  <g clip-path="url(#badgeClip)">
+    <path d="M39 548L470 38H576L145 666H39Z" fill="url(#teal)"/>
+    <path d="M89 550L466 99H504L127 550Z" fill="#b8dddd" opacity="0.7"/>
+    <path d="M188 193H265L335 417L423 193H500L352 510H296Z" fill="#132c4b"/>
+    <path d="M238 218H265L335 417L423 193H450L333 461H314Z" fill="#f3f5f1" opacity="0.8"/>
+    <ellipse cx="323" cy="347" rx="220" ry="103" transform="rotate(-24 323 347)" fill="none" stroke="#174e68" stroke-width="17"/>
+    <ellipse cx="323" cy="347" rx="220" ry="103" transform="rotate(-24 323 347)" fill="none" stroke="#62b8b2" stroke-width="6" stroke-dasharray="570 600"/>
+    <circle cx="479" cy="242" r="22" fill="#ce8d32" stroke="#f4c878" stroke-width="6"/>
+    <rect x="556" y="159" width="15" height="341" fill="#bc8431"/>
+    <text x="633" y="348" fill="#132c4b" font-family="Arial, Helvetica, sans-serif" font-size="245" font-weight="bold" font-style="italic" letter-spacing="-13">VIONEX</text>
+    <path d="M647 383H1888" stroke="#7e929a" stroke-width="4"/>
+    <path d="M647 390H1510" stroke="#f9fbfa" stroke-width="3"/>
+    <text x="648" y="493" fill="#284d62" font-family="Arial, Helvetica, sans-serif" font-size="77" font-weight="bold" letter-spacing="21">SYSTEMS</text>
+    <text x="1323" y="486" fill="#455e69" font-family="Arial, Helvetica, sans-serif" font-size="42" font-weight="bold" letter-spacing="4">PERSONAL COMPUTERS</text>
+    <rect x="648" y="535" width="358" height="58" rx="4" fill="#183c57"/>
+    <text x="827" y="575" text-anchor="middle" fill="#eef2ef" font-family="Arial, Helvetica, sans-serif" font-size="36" font-weight="bold" letter-spacing="4">SERIES VX</text>
+    <path d="M1051 563H1878" stroke="#2a7d85" stroke-width="8"/>
+    <path d="M1849 548L1894 563L1849 578Z" fill="#c78a32"/>
+  </g>
+</svg>

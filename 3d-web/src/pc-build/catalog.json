@@ -1,0 +1,276 @@
+{
+  "_doc": "PC parts for the custom tower (see types.ts for every field). 86Box internal names are taken from external-sources/86Box/src: machine/machine_table.c (machine, cpu limits, ram min/max/step), machine/m_*.c (bios variants and ROM paths), cpu/cpu_table.c (cpu_family, rspeed, multi, voltage), video/vid_*.c (gfxcard, device section name, bios variants), sound/snd_sb.c, floppy/fdd.c, disk/hdd.c. ROM 'path' is where 86Box opens the file, 'file' its flat name in 3d-web/vms/pc-parts/files/, 'source' its path under external-sources/86boxroms/. NVRAM 'source' is relative to the repository root. model: GLB in public/ or null for a config-only part.",
+
+  "case": [
+    {
+      "id": "vionex-babyat",
+      "name": "Vionex Baby AT tower",
+      "formFactors": ["babyat"],
+      "model": "pc-case-vionex.glb",
+      "boardMount": "Mount_Board",
+      "bays": [
+        { "id": "525_1", "size": "525", "mount": "Mount_Bay525_1", "blank": "5.25 Bay 1 blank cover" },
+        { "id": "525_2", "size": "525", "mount": "Mount_Bay525_2", "blank": "5.25 Bay 2 blank cover" },
+        { "id": "35_1", "size": "35", "mount": "Mount_Bay35_1", "blank": "3.5 Bay 1 blank cover" },
+        { "id": "35_2", "size": "35", "mount": "Mount_Bay35_2", "blank": "3.5 Bay 2 blank cover" }
+      ],
+      "openings": [
+        { "n": 1, "nodes": ["Expansion slot 1 - bracket", "Expansion slot 1 - bracket screw tab"] },
+        { "n": 2, "nodes": ["Expansion slot 2 - bracket", "Expansion slot 2 - bracket screw tab"] },
+        { "n": 3, "nodes": ["Expansion slot 3 - bracket", "Expansion slot 3 - bracket screw tab"] },
+        { "n": 4, "nodes": ["Expansion slot 4 - bracket", "Expansion slot 4 - bracket screw tab"] },
+        { "n": 5, "nodes": ["Expansion slot 5 - bracket", "Expansion slot 5 - bracket screw tab"] },
+        { "n": 6, "nodes": ["Expansion slot 6 - bracket", "Expansion slot 6 - bracket screw tab"] },
+        { "n": 7, "nodes": ["Expansion slot 7 - bracket", "Expansion slot 7 - bracket screw tab"] }
+      ],
+      "standIns": [
+        { "opening": 4, "kind": "gpu", "nodes": ["VGA card - HD-15 video connector"] },
+        { "opening": 6, "kind": "sound", "nodes": ["Sound card - 3.5 mm audio jacks", "Sound card - DA-15 game/MIDI port", "Sound card - volume thumbwheel"] }
+      ]
+    },
+    {
+      "id": "ibm5150-unit",
+      "name": "IBM 5150 system unit",
+      "formFactors": ["pc5150"],
+      "model": null,
+      "boardMount": null,
+      "bays": [
+        { "id": "525_1", "size": "525", "mount": null, "blank": null },
+        { "id": "525_2", "size": "525", "mount": null, "blank": null }
+      ],
+      "openings": [
+        { "n": 1, "nodes": [] }, { "n": 2, "nodes": [] }, { "n": 3, "nodes": [] }, { "n": 4, "nodes": [] }, { "n": 5, "nodes": [] }
+      ],
+      "standIns": []
+    },
+    {
+      "id": "deskpro386-chassis",
+      "name": "Compaq Deskpro 386 chassis",
+      "formFactors": ["deskpro386"],
+      "model": null,
+      "boardMount": null,
+      "bays": [
+        { "id": "525_1", "size": "525", "mount": null, "blank": null },
+        { "id": "525_2", "size": "525", "mount": null, "blank": null },
+        { "id": "35_1", "size": "35", "mount": null, "blank": null }
+      ],
+      "openings": [
+        { "n": 1, "nodes": [] }, { "n": 2, "nodes": [] }, { "n": 3, "nodes": [] }, { "n": 4, "nodes": [] }, { "n": 5, "nodes": [] }, { "n": 6, "nodes": [] }
+      ],
+      "standIns": []
+    }
+  ],
+
+  "board": [
+    {
+      "id": "asus-pvi486sp3",
+      "name": "ASUS PVI-486SP3 (SiS 496, Award 1996)",
+      "formFactor": "babyat",
+      "model": "pc-board-pvi486.glb",
+      "machine": "486sp3c",
+      "device": null,
+      "nvrName": "486sp3c.nvr",
+      "defaultNvr": null,
+      "roms": [
+        { "path": "roms/machines/486sp3c/SI4I0306.AWD", "file": "SI4I0306.AWD", "source": "machines/486sp3c/SI4I0306.AWD" }
+      ],
+      "cpu": { "sockets": ["socket3", "socket1"], "mount": "Mount_CPU", "minBus": 25000000, "maxBus": 40000000, "minVoltage": 3300, "maxVoltage": 5000, "minMulti": 0, "maxMulti": 0 },
+      "ram": { "type": "simm72", "slots": 2, "bank": 1, "min": 1024, "max": 131072, "step": 1024, "mounts": ["Mount_SIMM1", "Mount_SIMM2"] },
+      "slots": [
+        { "id": "PCI1", "buses": ["pci"], "mounts": { "pci": "Mount_PCI1" }, "opening": 1 },
+        { "id": "PCI2", "buses": ["pci"], "mounts": { "pci": "Mount_PCI2" }, "opening": 2 },
+        { "id": "PCI3", "buses": ["pci"], "mounts": { "pci": "Mount_PCI3" }, "opening": 3 },
+        { "id": "ISA1", "buses": ["isa16", "vlb"], "mounts": { "isa16": "Mount_ISA1", "vlb": "Mount_VLB" }, "opening": 4 },
+        { "id": "ISA2", "buses": ["isa16"], "mounts": { "isa16": "Mount_ISA2" }, "opening": 5 },
+        { "id": "ISA3", "buses": ["isa16"], "mounts": { "isa16": "Mount_ISA3" }, "opening": 6 },
+        { "id": "ISA4", "buses": ["isa16"], "mounts": { "isa16": "Mount_ISA4" }, "opening": 7 }
+      ],
+      "dynarec": false,
+      "dynarecNote": "the browser build's JIT hangs this 486 after the BIOS summary screen",
+      "ide": true,
+      "hddBios": { "lba": true, "int13ext": false },
+      "input": { "keyboard_type": "keyboard_at", "mouse_type": "ps2" }
+    },
+    {
+      "id": "asus-tx97xe",
+      "name": "ASUS TX97-XE (i430TX, ATX)",
+      "formFactor": "atx",
+      "model": null,
+      "machine": "tx97",
+      "device": null,
+      "nvrName": "tx97.nvr",
+      "defaultNvr": null,
+      "roms": [
+        { "path": "roms/machines/tx97/0112.001", "file": "tx97_0112.001", "source": "machines/tx97/0112.001" }
+      ],
+      "cpu": { "sockets": ["socket5_7"], "mount": null, "minBus": 50000000, "maxBus": 75000000, "minVoltage": 2100, "maxVoltage": 3520, "minMulti": 1.5, "maxMulti": 3.5 },
+      "ram": { "type": "dimm168", "slots": 3, "bank": 1, "min": 8192, "max": 262144, "step": 8192, "mounts": [null, null, null] },
+      "slots": [
+        { "id": "PCI1", "buses": ["pci"], "mounts": {}, "opening": 1 },
+        { "id": "PCI2", "buses": ["pci"], "mounts": {}, "opening": 2 },
+        { "id": "PCI3", "buses": ["pci"], "mounts": {}, "opening": 3 },
+        { "id": "PCI4", "buses": ["pci"], "mounts": {}, "opening": 4 },
+        { "id": "ISA1", "buses": ["isa16"], "mounts": {}, "opening": 5 },
+        { "id": "ISA2", "buses": ["isa16"], "mounts": {}, "opening": 6 },
+        { "id": "ISA3", "buses": ["isa16"], "mounts": {}, "opening": 7 }
+      ],
+      "dynarec": true,
+      "ide": true,
+      "hddBios": { "lba": true, "int13ext": true },
+      "input": { "keyboard_type": "keyboard_at", "mouse_type": "ps2" }
+    },
+    {
+      "id": "msi-ms5119",
+      "name": "MSI MS-5119 (i430FX, AMI 4.51PG)",
+      "formFactor": "babyat",
+      "model": null,
+      "machine": "ms5119",
+      "device": { "section": "MSI MS-5119", "keys": { "bios": "ms5119_451pg" } },
+      "nvrName": "ms5119_451pg.nvr",
+      "defaultNvr": null,
+      "roms": [
+        { "path": "roms/machines/ms5119/MS-5120.BIN", "file": "MS-5120.BIN", "source": "machines/ms5119/MS-5120.BIN" }
+      ],
+      "cpu": { "sockets": ["socket5_7"], "mount": null, "minBus": 50000000, "maxBus": 66666667, "minVoltage": 3380, "maxVoltage": 3520, "minMulti": 1.5, "maxMulti": 3.0 },
+      "ram": { "type": "simm72", "slots": 4, "bank": 2, "min": 8192, "max": 131072, "step": 8192, "mounts": [null, null, null, null] },
+      "slots": [
+        { "id": "PCI1", "buses": ["pci"], "mounts": {}, "opening": 1 },
+        { "id": "PCI2", "buses": ["pci"], "mounts": {}, "opening": 2 },
+        { "id": "PCI3", "buses": ["pci"], "mounts": {}, "opening": 3 },
+        { "id": "PCI4", "buses": ["pci"], "mounts": {}, "opening": 4 },
+        { "id": "ISA1", "buses": ["isa16"], "mounts": {}, "opening": 5 },
+        { "id": "ISA2", "buses": ["isa16"], "mounts": {}, "opening": 6 },
+        { "id": "ISA3", "buses": ["isa16"], "mounts": {}, "opening": 7 }
+      ],
+      "dynarec": true,
+      "ide": true,
+      "hddBios": { "lba": true, "int13ext": true },
+      "input": { "keyboard_type": "keyboard_at", "mouse_type": "ps2" }
+    },
+    {
+      "id": "ibm5150-board",
+      "name": "IBM PC 5150 system board (1981)",
+      "formFactor": "pc5150",
+      "model": null,
+      "machine": "ibmpc",
+      "device": { "section": "IBM PC (1981)", "keys": { "bios": "ibm5150_5700671", "enable_5161": 0, "enable_basic": 1 } },
+      "nvrName": null,
+      "defaultNvr": null,
+      "roms": [
+        { "path": "roms/machines/ibmpc/BIOS_IBM5150_19OCT81_5700671_U33.BIN", "file": "ibm5150_bios_5700671.bin", "source": "machines/ibmpc/BIOS_IBM5150_19OCT81_5700671_U33.BIN" },
+        { "path": "roms/machines/ibmpc/ibm-basic-1.00.rom", "file": "ibm5150_basic_1.00.rom", "source": "machines/ibmpc/ibm-basic-1.00.rom" }
+      ],
+      "cpu": { "sockets": ["dip40-8088"], "mount": null, "minBus": 0, "maxBus": 0, "minVoltage": 0, "maxVoltage": 0, "minMulti": 0, "maxMulti": 0 },
+      "ram": { "type": "ibm5150-bank", "slots": 4, "bank": 1, "min": 16, "max": 64, "step": 16, "mounts": [null, null, null, null] },
+      "slots": [
+        { "id": "ISA1", "buses": ["isa8"], "mounts": {}, "opening": 1 },
+        { "id": "ISA2", "buses": ["isa8"], "mounts": {}, "opening": 2 },
+        { "id": "ISA3", "buses": ["isa8"], "mounts": {}, "opening": 3 },
+        { "id": "ISA4", "buses": ["isa8"], "mounts": {}, "opening": 4 },
+        { "id": "ISA5", "buses": ["isa8"], "mounts": {}, "opening": 5 }
+      ],
+      "dynarec": true,
+      "ide": false,
+      "hddBios": { "lba": false, "int13ext": false },
+      "input": { "keyboard_type": "keyboard_pc_xt", "mouse_type": "none" }
+    },
+    {
+      "id": "deskpro386-board",
+      "name": "Compaq Deskpro 386 system board (BIOS 05/10/88)",
+      "formFactor": "deskpro386",
+      "model": null,
+      "machine": "deskpro386",
+      "device": { "section": "Compaq Deskpro 386", "keys": { "bios": "deskpro386" } },
+      "nvrName": "deskpro386.nvr",
+      "defaultNvr": { "path": "nvr/deskpro386.nvr", "file": "deskpro386.nvr", "source": "pc-emulation/vm/web/deskpro386/deskpro386.nvr" },
+      "roms": [
+        { "path": "roms/machines/deskpro386/1988-05-10.json.bin", "file": "deskpro386_1988-05-10.bin", "source": "machines/deskpro386/1988-05-10.json.bin" }
+      ],
+      "cpu": { "sockets": ["pga132-deskpro386"], "mount": null, "minBus": 16000000, "maxBus": 25000000, "minVoltage": 0, "maxVoltage": 0, "minMulti": 0, "maxMulti": 0 },
+      "ram": { "type": "cpq386-module", "slots": 4, "bank": 1, "min": 1024, "max": 16384, "step": 1024, "mounts": [null, null, null, null] },
+      "slots": [
+        { "id": "ISA1", "buses": ["isa16"], "mounts": {}, "opening": 1 },
+        { "id": "ISA2", "buses": ["isa16"], "mounts": {}, "opening": 2 },
+        { "id": "ISA3", "buses": ["isa16"], "mounts": {}, "opening": 3 },
+        { "id": "ISA4", "buses": ["isa16"], "mounts": {}, "opening": 4 },
+        { "id": "ISA5", "buses": ["isa8"], "mounts": {}, "opening": 5 },
+        { "id": "ISA6", "buses": ["isa8"], "mounts": {}, "opening": 6 }
+      ],
+      "dynarec": true,
+      "ide": false,
+      "hddBios": { "lba": false, "int13ext": false },
+      "input": { "keyboard_type": "keyboard_at", "mouse_type": "none" }
+    }
+  ],
+
+  "cpu": [
+    { "id": "i486-dx4-100", "name": "Intel 486 DX4-100", "socket": "socket3", "cpu_family": "idx4", "cpu_speed": 100000000, "cpu_multi": 3, "fpu_type": "internal", "voltage": 5000, "dynarec": "supported", "model": "pc-cpu-486dx4.glb" },
+    { "id": "i486-dx2-66", "name": "Intel 486 DX2-66", "socket": "socket1", "cpu_family": "i486dx2", "cpu_speed": 66666666, "cpu_multi": 2, "fpu_type": "internal", "voltage": 5000, "dynarec": "supported", "model": null },
+    { "id": "i486-dx-50", "name": "Intel 486 DX-50", "socket": "socket1", "cpu_family": "i486dx", "cpu_speed": 50000000, "cpu_multi": 1, "fpu_type": "internal", "voltage": 5000, "dynarec": "supported", "model": null },
+    { "id": "pentium-166", "name": "Intel Pentium 166 (P54C)", "socket": "socket5_7", "cpu_family": "pentium_p54c", "cpu_speed": 166666666, "cpu_multi": 2.5, "fpu_type": "internal", "voltage": 3520, "dynarec": "required", "model": null },
+    { "id": "i8088-4.77", "name": "Intel 8088 4.77 MHz", "socket": "dip40-8088", "cpu_family": "8088", "cpu_speed": 4772728, "cpu_multi": 1, "fpu_type": "none", "voltage": 5000, "dynarec": "none", "model": null },
+    { "id": "i386dx-16", "name": "Intel 386DX-16 (Deskpro 386)", "socket": "pga132-deskpro386", "cpu_family": "i386dx_deskpro386", "cpu_speed": 16000000, "cpu_multi": 1, "fpu_type": "none", "voltage": 5000, "dynarec": "none", "model": null }
+  ],
+
+  "ram": [
+    { "id": "simm72-8mb", "name": "8 MB 72-pin SIMM", "type": "simm72", "sizeKB": 8192, "model": "pc-simm-72pin.glb" },
+    { "id": "simm72-16mb", "name": "16 MB 72-pin SIMM", "type": "simm72", "sizeKB": 16384, "model": "pc-simm-72pin.glb" },
+    { "id": "simm72-32mb", "name": "32 MB 72-pin SIMM", "type": "simm72", "sizeKB": 32768, "model": "pc-simm-72pin.glb" },
+    { "id": "ibm5150-bank-16kb", "name": "16 KB bank (9 x 4116 DRAM)", "type": "ibm5150-bank", "sizeKB": 16, "model": null },
+    { "id": "cpq386-1mb", "name": "Compaq 386 1 MB memory module", "type": "cpq386-module", "sizeKB": 1024, "model": null },
+    { "id": "cpq386-4mb", "name": "Compaq 386 4 MB memory module", "type": "cpq386-module", "sizeKB": 4096, "model": null }
+  ],
+
+  "gpu": [
+    {
+      "id": "cl-gd5428-sspro-vlb", "name": "Diamond SpeedStar PRO VLB (Cirrus GD5428, 2 MB)", "bus": "vlb",
+      "gfxcard": "cl_gd5428_migrated_vlb",
+      "device": { "section": "Cirrus Logic GD5428 (VLB) #1", "keys": { "bios": "cl_gd5428_diamond_b1_vlb", "memory": 2048 } },
+      "roms": [ { "path": "roms/video/cirruslogic/Diamond SpeedStar PRO VLB v3.04.bin", "file": "speedstar_pro_vlb_v304.bin", "source": "video/cirruslogic/Diamond SpeedStar PRO VLB v3.04.bin" } ],
+      "model": "pc-gpu-sspro.glb"
+    },
+    {
+      "id": "s3-trio64vp-stealth64v-pci", "name": "Diamond Stealth64 Video 2001 PCI (S3 Trio64V+)", "bus": "pci",
+      "gfxcard": "s3_trio64vplus_pci",
+      "device": { "section": "S3 Trio64V+ PCI #1", "keys": { "bios": "stealth64v_2001_pci" } },
+      "roms": [ { "path": "roms/video/s3/Diamond Stealth64 Video 2001 (S3 Trio64V+ PCI).bin", "file": "stealth64v_2001.bin", "source": "video/s3/Diamond Stealth64 Video 2001 (S3 Trio64V+ PCI).bin" } ],
+      "model": null
+    },
+    {
+      "id": "ibm-mda", "name": "IBM Monochrome Display Adapter", "bus": "isa8",
+      "gfxcard": "mda",
+      "device": null,
+      "roms": [ { "path": "roms/video/mda/mda.rom", "file": "mda.rom", "source": "video/mda/mda.rom" } ],
+      "model": null
+    },
+    {
+      "id": "compaq-ega", "name": "Compaq EGA (256 KB, Compaq Color Monitor)", "bus": "isa8",
+      "gfxcard": "compaq_ega",
+      "device": { "section": "Compaq EGA #1", "keys": { "memory": 256, "monitor_type": 9 } },
+      "roms": [ { "path": "roms/video/ega/108281-001.bin", "file": "compaq_ega_108281-001.bin", "source": "video/ega/108281-001.bin" } ],
+      "model": null
+    }
+  ],
+
+  "sound": [
+    { "id": "sb16", "name": "Creative Sound Blaster 16", "bus": "isa16", "sndcard": "sb16", "model": null }
+  ],
+
+  "hdd": [
+    { "id": "ide-210mb", "name": "IDE 210 MB", "cylinders": 989, "heads": 12, "sectors": 35, "speed": "1993_4000rpm", "model": null },
+    { "id": "ide-420mb", "name": "IDE 420 MB", "cylinders": 812, "heads": 16, "sectors": 63, "speed": "1994_4500rpm", "model": null },
+    { "id": "ide-504mb", "name": "IDE 504 MB", "cylinders": 1024, "heads": 16, "sectors": 63, "speed": "1995_5200rpm", "model": null },
+    { "id": "ide-540mb-win95", "name": "IDE 540 MB (the Win95 VMs' disk)", "cylinders": 1054, "heads": 16, "sectors": 63, "speed": "1997_5400rpm", "model": null },
+    { "id": "ide-1.2gb", "name": "IDE 1.2 GB", "cylinders": 2328, "heads": 16, "sectors": 63, "speed": "1996_5400rpm", "model": null }
+  ],
+
+  "fdd": [
+    { "id": "fdd35-1.44-mpf920", "name": "Sony MPF920 3.5\" 1.44 MB", "type": "35_2hd", "size": "35", "model": "floppy-drive-1.glb" },
+    { "id": "fdd525-1.2", "name": "5.25\" 1.2 MB", "type": "525_2hd", "size": "525", "model": null },
+    { "id": "fdd525-360", "name": "5.25\" 360 KB", "type": "525_2dd", "size": "525", "model": null }
+  ],
+
+  "cdrom": [
+    { "id": "86cd-4x", "name": "86Box ATAPI CD-ROM 4x", "type": "86cd", "speed": 4, "bus": "atapi", "size": "525", "model": null }
+  ]
+}

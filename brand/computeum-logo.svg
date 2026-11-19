@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 200" width="1170" height="300" role="img" aria-label="Computeum – a virtual computer museum">
+  
+  <g>
+  <rect width="200" height="200" rx="44" fill="#14213d"/>
+  <polygon points="100,28 168,68 32,68" fill="#f4efe6"/>
+  <rect x="32" y="74" width="136" height="9" rx="2" fill="#f4efe6"/>
+  <rect x="38" y="91" width="17" height="60" rx="3" fill="#f4efe6"/>
+  <rect x="145" y="91" width="17" height="60" rx="3" fill="#f4efe6"/>
+  <rect x="62" y="91" width="76" height="60" rx="12" fill="#f4efe6"/>
+  <rect x="70" y="99" width="60" height="44" rx="6" fill="#0b1224"/>
+  <polyline points="79,108 90,119 79,130" fill="none" stroke="#ffb000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="97" y="126" width="19" height="6" rx="1.5" fill="#ffb000"/>
+  <rect x="32" y="158" width="136" height="9" rx="2" fill="#f4efe6"/>
+  </g>
+  <text x="232" y="112" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="78" font-weight="700" fill="#14213d" textLength="520" lengthAdjust="spacingAndGlyphs">Computeum</text>
+  <text x="234" y="156" font-family="ui-monospace, 'SF Mono', Menlo, Consolas, monospace" font-size="20" letter-spacing="4" fill="#5b6478" textLength="516" lengthAdjust="spacing">A VIRTUAL COMPUTER MUSEUM</text>
+</svg>

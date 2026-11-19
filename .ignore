@@ -1,0 +1,41 @@
+# Hidden from root-level search (ripgrep / Claude Grep+Glob) to save agent tokens.
+# Still searchable and readable when you pass the path explicitly, e.g. Grep path: external-sources/dingusppc
+# Dev servers are unaffected (this only filters search tools).
+
+# Third-party trees, device images, downloads, snapshots, quarantine
+/external-sources/
+/devices/
+/temp/
+/backups/
+/_archive-*/
+
+# Build outputs and generated files
+**/vm/build/
+**/vm/target/
+**/target/
+**/node_modules/
+/3d-web/dist/
+/3d-web/vms/
+/3d-web/src/vm/emulators/
+*.gen.ts
+/3d-web/vendor/
+/3d-web/public/draco/
+/3d-web/public/gamecube/src/upstream-*
+/3d-web/public/iphone/dist/
+/iphone4-web/build-*/
+/mac-emulation/images/
+/mac-emulation/vm/data/*.json
+*.egg-info/
+__pycache__/
+*.log
+compile_commands.json
+*.map
+
+# Bundled Blender manuals / API RST (large reference corpus)
+/blender-mcp-shared/blmcp/data/
+
+# Model reference material (photos, drawings, spec dumps): grep by path when modelling
+/3d-web/models/*/reference/
+
+# Archived docs: grep, never read whole
+/docs/archive/

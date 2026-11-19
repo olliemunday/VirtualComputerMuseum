@@ -1,0 +1,76 @@
+# Computeum: git tracks the project's own code, scripts and docs only.
+# Third-party sources (each its own repo), device images, disk images, builds and binary assets stay out.
+
+# Third-party / data / scratch
+/external-sources/
+/devices/
+/temp/
+/backups/
+/_archive-*/
+/dreamcast-emulation/Dreamcast/
+/mac-emulation/images/
+/3d-web/vms/
+/3d-web/certs/
+
+# Build outputs and generated files
+**/vm/build/
+**/vm/target/
+**/target/
+**/node_modules/
+/3d-web/dist/
+/3d-web/src/vm/emulators/
+*.gen.ts
+/iphone4-web/build-*/
+/pc-emulation/vm/web/build/
+*.egg-info/
+__pycache__/
+*.pyc
+*.log
+compile_commands.json
+
+# Binary assets (live on disk, not in git)
+*.wasm
+*.glb
+*.blend
+*.blend[0-9]*
+*.mcpb
+*.img
+*.dsk
+*.iso
+*.zip
+*.ipsw
+*.bin
+*.rom
+*.chd
+*.gdi
+*.cso
+*.adf
+*.d64
+*.hdf
+*.vhd
+*.qcow2
+/3d-web/models/**/*.png
+/3d-web/models/**/*.jpg
+/3d-web/models/**/*.jpeg
+/3d-web/models/**/*.pdf
+/3d-web/models/**/*.ttf
+/3d-web/models/**/*.exr
+/3d-web/models/**/*.hdr
+/3d-web/public/gamecube/
+/3d-web/public/iphone/
+
+# OS / local
+.DS_Store
+.claude/settings.local.json
+
+# Bundled Blender docs corpus, model source meshes, disk images, generated data
+/blender-mcp-shared/blmcp/data/
+/3d-web/models/**/*.fbx
+/3d-web/models/**/*.obj
+/3d-web/models/**/*.dae
+/3d-web/models/**/*.mtl
+/3d-web/models/**/*.meta
+*.dmg
+*.fs
+/mac-emulation/vm/data/*.json
+*.nvr

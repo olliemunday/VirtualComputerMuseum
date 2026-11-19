@@ -1,0 +1,3 @@
+[target.wasm32-unknown-unknown]
+# a2_log is imported from the page (src/apple2.js), not defined here.
+rustflags = ["-C", "link-arg=--import-undefined"]

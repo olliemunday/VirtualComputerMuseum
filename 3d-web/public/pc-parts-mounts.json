@@ -1,0 +1,393 @@
+{
+ "_doc": "World transform of each mount empty in its own file frame. glTF Y-up metres, rotation = quaternion xyzw; blender_* = Blender Z-up frame (metres, quaternion wxyz). Board mounts are in the board frame (PVI_Root at origin).",
+ "files": {
+  "pc-case-vionex.glb": {
+   "Mount_Board": {
+    "position": [
+     0.0852,
+     0.14358,
+     -0.0845
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.707107,
+     0.707107
+    ],
+    "blender_position": [
+     0.0852,
+     0.0845,
+     0.14358
+    ],
+    "blender_quaternion_wxyz": [
+     0.707107,
+     0.0,
+     -0.707107,
+     0.0
+    ]
+   },
+   "Mount_Bay35_1": {
+    "position": [
+     -0.0232,
+     0.2296,
+     0.141
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.0232,
+     -0.141,
+     0.2296
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_Bay35_2": {
+    "position": [
+     -0.0232,
+     0.2042,
+     0.141
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.0232,
+     -0.141,
+     0.2042
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_Bay525_1": {
+    "position": [
+     0.0,
+     0.297,
+     0.141
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     0.0,
+     -0.141,
+     0.297
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_Bay525_2": {
+    "position": [
+     0.0,
+     0.255,
+     0.141
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     0.0,
+     -0.141,
+     0.255
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  },
+  "pc-board-pvi486.glb": {
+   "Mount_CPU": {
+    "position": [
+     0.07925,
+     0.0092,
+     0.0455
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     0.07925,
+     -0.0455,
+     0.0092
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_SIMM1": {
+    "position": [
+     0.08825,
+     0.0028,
+     -0.0545
+    ],
+    "quaternion": [
+     -0.134922,
+     -0.694115,
+     -0.134922,
+     0.694115
+    ],
+    "blender_position": [
+     0.08825,
+     0.0545,
+     0.0028
+    ],
+    "blender_quaternion_wxyz": [
+     0.694115,
+     -0.134922,
+     0.134922,
+     -0.694115
+    ]
+   },
+   "Mount_SIMM2": {
+    "position": [
+     0.078,
+     0.0028,
+     -0.0545
+    ],
+    "quaternion": [
+     -0.134922,
+     -0.694115,
+     -0.134922,
+     0.694115
+    ],
+    "blender_position": [
+     0.078,
+     0.0545,
+     0.0028
+    ],
+    "blender_quaternion_wxyz": [
+     0.694115,
+     -0.134922,
+     0.134922,
+     -0.694115
+    ]
+   },
+   "Mount_VLB": {
+    "position": [
+     -0.04254,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.04254,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_ISA1": {
+    "position": [
+     -0.04254,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.04254,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_ISA2": {
+    "position": [
+     -0.06286,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.06286,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_ISA3": {
+    "position": [
+     -0.08318,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.08318,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_ISA4": {
+    "position": [
+     -0.1035,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.1035,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_PCI1": {
+    "position": [
+     0.0129,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     0.0129,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_PCI2": {
+    "position": [
+     -0.00742,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.00742,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "Mount_PCI3": {
+    "position": [
+     -0.02774,
+     0.0073,
+     -0.12831
+    ],
+    "quaternion": [
+     0.0,
+     0.0,
+     0.0,
+     1.0
+    ],
+    "blender_position": [
+     -0.02774,
+     0.12831,
+     0.0073
+    ],
+    "blender_quaternion_wxyz": [
+     1.0,
+     0.0,
+     0.0,
+     0.0
+    ]
+   }
+  }
+ }
+}

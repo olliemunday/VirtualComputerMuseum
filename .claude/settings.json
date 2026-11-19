@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./devices/**)",
+      "Read(./temp/**)",
+      "Read(./_archive-*/**)",
+      "Read(./3d-web/vms/**/chunks/**)",
+      "Read(./mac-emulation/images/**)",
+      "Read(**/*.wasm)"
+    ]
+  }
+}

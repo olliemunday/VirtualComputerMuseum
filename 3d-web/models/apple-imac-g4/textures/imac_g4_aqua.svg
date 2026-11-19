@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1536" height="1536" viewBox="0 0 1024 1024">
+<defs>
+  <linearGradient id="ocean" x1="0" y1="0" x2="0.82" y2="1"><stop stop-color="#12365f"/><stop offset=".34" stop-color="#246fa9"/><stop offset=".7" stop-color="#4b9cd0"/><stop offset="1" stop-color="#79b9df"/></linearGradient>
+  <radialGradient id="aquaGlow" cx="62%" cy="48%" r="65%"><stop stop-color="#a7dcf4" stop-opacity=".66"/><stop offset=".5" stop-color="#70b9e3" stop-opacity=".12"/><stop offset="1" stop-color="#154a81" stop-opacity=".28"/></radialGradient>
+  <linearGradient id="ribbon" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d2efff" stop-opacity=".06"/><stop offset=".43" stop-color="#c5eaff" stop-opacity=".58"/><stop offset=".7" stop-color="#69b7e7" stop-opacity=".17"/><stop offset="1" stop-color="#082e62" stop-opacity=".26"/></linearGradient>
+  <linearGradient id="ribbonDark" x1="0" y1="0" x2="1" y2=".2"><stop stop-color="#051e47" stop-opacity=".52"/><stop offset=".5" stop-color="#1e6da9" stop-opacity=".06"/><stop offset="1" stop-color="#c1e7ff" stop-opacity=".2"/></linearGradient>
+  <linearGradient id="menu" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".96"/><stop offset=".5" stop-color="#eee" stop-opacity=".91"/><stop offset="1" stop-color="#ccc" stop-opacity=".91"/></linearGradient>
+  <linearGradient id="dock" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".81"/><stop offset="1" stop-color="#dce4eb" stop-opacity=".52"/></linearGradient>
+  <linearGradient id="finder" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d7f5ff"/><stop offset=".5" stop-color="#77c5ed"/><stop offset="1" stop-color="#2878ba"/></linearGradient>
+  <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fafdff"/><stop offset=".32" stop-color="#bcc8d2"/><stop offset=".55" stop-color="#fff"/><stop offset="1" stop-color="#718391"/></linearGradient>
+  <radialGradient id="compass"><stop stop-color="#68d1f3"/><stop offset=".72" stop-color="#1778b5"/><stop offset="1" stop-color="#06456e"/></radialGradient>
+  <linearGradient id="stampSky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#7bc6ee"/><stop offset="1" stop-color="#d8eff8"/></linearGradient>
+  <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="15"/></filter>
+  <filter id="soft6" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="180%"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#08253c" flood-opacity=".45"/></filter>
+  <clipPath id="finderClip"><rect x="1" y="1" width="42" height="42" rx="8"/></clipPath>
+</defs>
+<g transform="translate(0 128)">
+<!-- Mac OS X Aqua / Aurora-inspired desktop, drawn as resolution-independent artwork -->
+<rect width="1024" height="768" fill="url(#ocean)"/>
+<rect width="1024" height="768" fill="url(#aquaGlow)"/>
+<g filter="url(#soft)">
+  <path d="M-140 692 C112 650 78 368 291 252 C451 165 505 285 625 175 C746 64 859 73 1135-112 L1150 58 C911 187 837 174 703 283 C545 412 449 297 330 388 C187 498 243 689 12 791Z" fill="url(#ribbon)"/>
+  <path d="M-102 531 C120 526 172 274 331 216 C472 164 564 225 666 113 C735 38 791-6 889-44 C710 101 701 209 586 280 C462 358 381 286 268 370 C156 454 143 606-62 659Z" fill="url(#ribbonDark)"/>
+  <path d="M141 846 C238 648 353 617 487 536 C638 443 652 277 818 218 C912 184 1003 193 1116 119 L1118 342 C941 361 883 311 775 398 C650 499 633 604 467 670 C348 717 286 775 254 844Z" fill="url(#ribbon)" opacity=".74"/>
+  <path d="M-40 98 C153 196 223 143 321 42 C372-11 414-51 490-85 L241-88 L-40-35Z" fill="#a2d8f7" opacity=".23"/>
+</g>
+<g fill="none" filter="url(#soft6)">
+  <path d="M-70 698 C147 640 98 412 298 286 C441 196 508 308 642 185 C773 65 864 105 1075-48" stroke="#c5eaff" stroke-width="21" opacity=".26"/>
+  <path d="M172 780 C243 624 382 606 500 526 C651 425 654 292 823 235 C921 202 988 220 1082 159" stroke="#d7f2ff" stroke-width="15" opacity=".28"/>
+  <path d="M-36 516 C153 500 166 294 329 235 C468 185 553 248 669 123" stroke="#073769" stroke-width="22" opacity=".24"/>
+</g>
+<path d="M0 0H1024V768H0Z" fill="none" stroke="#8ec9ec" stroke-opacity=".16"/>
+<!-- Desktop hard disk -->
+<g transform="translate(952 40)" filter="url(#shadow)">
+  <rect x="0" y="8" width="47" height="27" rx="4" fill="url(#metal)" stroke="#eaf4fa" stroke-width=".8"/>
+  <rect x="3" y="4" width="41" height="24" rx="3" fill="#e9edf0"/>
+  <path d="M4 26H43" stroke="#87939b"/><circle cx="39" cy="30" r="1.2" fill="#65ad59"/>
+  <text x="23.5" y="47" text-anchor="middle" font-family="Arial,Helvetica,sans-serif" font-size="11" fill="white" stroke="#24557b" stroke-width="2.6" paint-order="stroke">Macintosh HD</text>
+</g>
+<!-- Dock background -->
+<g filter="url(#shadow)">
+ <rect x="220" y="706" width="584" height="57" rx="10" fill="url(#dock)" stroke="#f7fbff" stroke-opacity=".88"/>
+ <path d="M232 759H792" stroke="#8094a3" stroke-opacity=".38"/>
+</g>
+<!-- Finder -->
+<g transform="translate(234 711) scale(1.02)" filter="url(#shadow)" clip-path="url(#finderClip)">
+ <rect x="1" y="1" width="42" height="42" rx="8" fill="url(#finder)"/>
+ <path d="M22 1H43V43H22C26 30 25 16 22 1Z" fill="#e9f8ff" opacity=".91"/>
+ <path d="M22 1C18 14 19 28 22 43" fill="none" stroke="#276d9d" stroke-width="1.3"/>
+ <path d="M9 14L11 21M31 14L30 21" stroke="#153e60" stroke-width="2.6" stroke-linecap="round"/>
+ <path d="M8 29C14 37 29 37 36 28" fill="none" stroke="#153e60" stroke-width="2" stroke-linecap="round"/>
+ <path d="M20 20L17 28H22" fill="none" stroke="#276d9d" stroke-width="1.2"/>
+</g>
+<!-- Safari -->
+<g transform="translate(286 711)" filter="url(#shadow)">
+ <circle cx="22" cy="22" r="21" fill="url(#metal)" stroke="#f7fdff"/><circle cx="22" cy="22" r="17.5" fill="url(#compass)"/>
+ <g stroke="#d7f3ff" stroke-width=".8" opacity=".85"><path d="M22 5V9M22 35V39M5 22H9M35 22H39M10 10L13 13M31 31L34 34M34 10L31 13M13 31L10 34"/></g>
+ <path d="M29 12L24 25L15 32L20 19Z" fill="#f5f7f8" stroke="#173b58" stroke-width=".7"/><path d="M29 12L24 25L20 19Z" fill="#e83e47"/><circle cx="22" cy="22" r="1.7" fill="#e8f4fa"/>
+</g>
+<!-- Mail -->
+<g transform="translate(338 711)" filter="url(#shadow)">
+ <rect x="2" y="2" width="40" height="40" rx="3" fill="#f4f1df" stroke="#d5d5cb" stroke-width="2" stroke-dasharray="2 2"/>
+ <rect x="6" y="6" width="32" height="31" fill="url(#stampSky)"/>
+ <path d="M6 32L17 21L24 28L29 22L38 33V37H6Z" fill="#78a875"/>
+ <rect x="9" y="12" width="25" height="18" rx="1.5" fill="#f8f5e9" stroke="#708a9c"/>
+ <path d="M10 13L21.5 22L33 13M10 29L18 20M33 29L25 20" fill="none" stroke="#8b9daa" stroke-width="1"/>
+ <path d="M28 7C39 8 40 19 32 22" fill="none" stroke="#616b73" stroke-width="1.2" opacity=".7"/>
+</g>
+<!-- iChat -->
+<g transform="translate(390 711)" filter="url(#shadow)">
+ <path d="M3 11C3 2 31 1 34 12C37 24 23 29 13 26L6 31L7 23C4 20 3 16 3 11Z" fill="#65b941" stroke="#eaf7e5" stroke-width="1.4"/>
+ <path d="M16 21C17 12 42 12 42 24C42 31 37 35 31 35L35 41L26 36C19 36 15 30 16 21Z" fill="#3b9bd1" stroke="#e5f6ff" stroke-width="1.4"/>
+ <path d="M10 11H26M10 16H23M23 24H35M23 29H32" stroke="white" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+</g>
+<!-- Address Book -->
+<g transform="translate(442 711)" filter="url(#shadow)">
+ <rect x="5" y="1" width="35" height="42" rx="3" fill="#914c2d" stroke="#e0b38f"/><rect x="12" y="3" width="26" height="38" rx="1" fill="#eee9d9"/>
+ <path d="M6 7H13M6 15H13M6 23H13M6 31H13M6 39H13" stroke="#d9e2e7" stroke-width="3"/>
+ <text x="26" y="31" text-anchor="middle" font-family="Arial" font-size="28" font-weight="bold" fill="#5d7180">@</text>
+</g>
+<!-- iTunes -->
+<g transform="translate(494 711)" filter="url(#shadow)">
+ <circle cx="22" cy="22" r="21" fill="url(#metal)"/><circle cx="22" cy="22" r="17.3" fill="#398ec8"/>
+ <path d="M19 11L33 8V28C33 35 23 35 23 30C23 25 29 25 31 27V14L20 16V31C20 38 9 37 10 31C11 27 16 26 19 28Z" fill="white"/>
+ <path d="M20 12L32 10" stroke="#c9f1ff" stroke-width="1.2"/>
+</g>
+<!-- iPhoto -->
+<g transform="translate(546 711)" filter="url(#shadow)">
+ <rect x="1" y="1" width="42" height="42" rx="8" fill="#e8c44d"/>
+ <rect x="5" y="14" width="35" height="23" rx="4" fill="url(#metal)" stroke="#6f777d"/><path d="M12 14L15 9H27L30 14" fill="#596b77"/>
+ <circle cx="23" cy="25" r="9" fill="#273e52" stroke="#e7f0f4" stroke-width="2"/><circle cx="23" cy="25" r="5" fill="#69a4c6"/><circle cx="20" cy="22" r="2" fill="#d7f6ff"/><rect x="8" y="17" width="6" height="3" rx="1" fill="#fbfcf6"/>
+</g>
+<!-- iMovie -->
+<g transform="translate(598 711)" filter="url(#shadow)">
+ <rect x="1" y="1" width="42" height="42" rx="8" fill="#334c6a"/>
+ <path d="M22 4L26 16L39 16L29 24L33 38L22 30L11 38L15 24L5 16L18 16Z" fill="#f4cf54" stroke="#fff0a8"/>
+ <path d="M2 9L41 3L43 11L4 17Z" fill="#e8edf0"/><path d="M7 8L12 14M18 6L23 12M29 4L34 10" stroke="#26323a" stroke-width="4"/>
+</g>
+<!-- iCal -->
+<g transform="translate(650 711)" filter="url(#shadow)">
+ <rect x="4" y="3" width="36" height="39" rx="5" fill="#f6f3e9" stroke="#b4bcc2"/>
+ <path d="M4 9Q4 3 10 3H34Q40 3 40 9V15H4Z" fill="#d94b43"/><path d="M13 1V8M31 1V8" stroke="#65727a" stroke-width="3" stroke-linecap="round"/>
+ <text x="22" y="36" text-anchor="middle" font-family="Arial" font-size="25" font-weight="bold" fill="#3f4c55">17</text>
+</g>
+<!-- System Preferences -->
+<g transform="translate(702 711)" filter="url(#shadow)">
+ <rect x="1" y="1" width="42" height="42" rx="8" fill="url(#metal)"/>
+ <g fill="#607585" stroke="#e7eef2" stroke-width=".8">
+  <path d="M19 7H25L26 11L30 9L34 14L31 17L35 20L33 26L29 25L28 30L22 31L20 27L16 30L12 25L15 21L11 18L13 12L17 13Z"/>
+  <circle cx="23" cy="19" r="6" fill="#c8d4dc"/><circle cx="23" cy="19" r="3" fill="#586d7d"/>
+ </g><rect x="9" y="33" width="27" height="5" rx="2" fill="#7c909f"/><path d="M14 34V37M22 34V37M30 34V37" stroke="#eaf2f6"/>
+</g>
+<!-- QuickTime -->
+<g transform="translate(754 711)" filter="url(#shadow)">
+ <circle cx="22" cy="22" r="21" fill="url(#metal)"/><circle cx="22" cy="22" r="17.5" fill="#4b9dc9"/>
+ <path d="M29 28C34 20 30 10 22 10C11 10 8 25 16 31C21 35 27 32 29 28L35 34L38 31Z" fill="none" stroke="white" stroke-width="4" stroke-linecap="round"/>
+</g>
+<!-- Menu bar -->
+<rect x="0" y="0" width="1024" height="22" fill="url(#menu)"/><path d="M0 22H1024" stroke="#728394" stroke-opacity=".65"/>
+<path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z" transform="translate(12 1) scale(.036)" fill="#27333b"/>
+<g font-family="Arial,Helvetica,sans-serif" font-size="13" fill="#25333d">
+ <text x="33" y="16" font-weight="bold">Finder</text><text x="91" y="16">File</text><text x="127" y="16">Edit</text><text x="165" y="16">View</text><text x="207" y="16">Go</text><text x="241" y="16">Window</text><text x="302" y="16">Help</text>
+ <text x="879" y="16">Tue</text><text x="912" y="16">9:41 AM</text>
+</g>
+<g transform="translate(975 4)" fill="none" stroke="#334854" stroke-width="1.2"><path d="M0 11Q7 3 14 11M3 13Q7 8 11 13M6 15H8"/><circle cx="7" cy="16" r=".8" fill="#334854"/></g>
+</g>
+</svg>

@@ -1,0 +1,176 @@
+--- a/src/arch/headless/video.c
++++ b/src/arch/headless/video.c
+@@ -36,7 +36,41 @@
+ #include "videoarch.h"
+ #include "video.h"
+ 
++#ifdef __EMSCRIPTEN__
++/* Computeum web host (c64-emulation/vm/src/vice_web.c): the canvas is rendered to RGBA8888 here
++   (palette entries as R,G,B,A bytes) and handed to the frontend, which blits it to the page. */
++#include <stdlib.h>
++#include <stdint.h>
++#include "palette.h"
++void vice_web_frame_ready(const uint8_t *rgba, unsigned int width, unsigned int height);
+ 
++static uint8_t *web_fb;
++static unsigned int web_w, web_h;
++
++static void web_set_palette(video_canvas_t *canvas)
++{
++    struct palette_s *palette = canvas->palette;
++    video_render_color_tables_t *tables;
++    unsigned int i;
++
++    if (!palette || !canvas->videoconfig) {
++        return;
++    }
++    tables = &canvas->videoconfig->color_tables;
++    for (i = 0; i < palette->num_entries; i++) {
++        palette_entry_t c = palette->entries[i];
++        video_render_setphysicalcolor(canvas->videoconfig, (int)i,
++            (uint32_t)c.red | ((uint32_t)c.green << 8) | ((uint32_t)c.blue << 16) | (0xffU << 24), 32);
++    }
++    for (i = 0; i < 256; i++) {
++        video_render_setrawrgb(tables, i, i, i << 8, i << 16);
++    }
++    video_render_setrawalpha(tables, 0xffU << 24);
++    video_render_initraw(canvas->videoconfig);
++}
++#endif
++
++
+ /** \brief  Command line options related to generic video output
+  */
+ static const cmdline_option_t cmdline_options[] =
+@@ -116,6 +150,9 @@
+ char video_canvas_can_resize(video_canvas_t *canvas)
+ {
+     /* printf("%s\n", __func__); */
++#ifdef __EMSCRIPTEN__
++    return 1;   /* the canvas takes the emulated screen's size (video-viewport.c sets it) */
++#endif
+ 
+     return 0;
+ }
+@@ -166,6 +203,33 @@
+                           unsigned int w, unsigned int h)
+ {
+     /* printf("%s\n", __func__); */
++#ifdef __EMSCRIPTEN__
++    unsigned int cw, ch;
++
++    if (!canvas || !canvas->draw_buffer || !canvas->videoconfig) {
++        return;
++    }
++    cw = canvas->draw_buffer->canvas_physical_width;
++    ch = canvas->draw_buffer->canvas_physical_height;
++    if (cw == 0 || ch == 0) {
++        return;
++    }
++    if (cw != web_w || ch != web_h) {
++        free(web_fb);
++        web_fb = calloc((size_t)cw * ch, 4);
++        web_w = web_fb ? cw : 0;
++        web_h = web_fb ? ch : 0;
++    }
++    xi *= canvas->videoconfig->scalex;
++    w *= canvas->videoconfig->scalex;
++    yi *= canvas->videoconfig->scaley;
++    h *= canvas->videoconfig->scaley;
++    if (!web_fb || xi + w > web_w || yi + h > web_h) {
++        return;
++    }
++    video_canvas_render(canvas, web_fb, (int)w, (int)h, (int)xs, (int)ys, (int)xi, (int)yi, (int)(web_w * 4));
++    vice_web_frame_ready(web_fb, web_w, web_h);
++#endif
+ }
+ 
+ /** \brief Update canvas size to match the draw buffer size requested
+@@ -177,6 +241,11 @@
+ void video_canvas_resize(struct video_canvas_s *canvas, char resize_canvas)
+ {
+     /* printf("%s\n", __func__); */
++#ifdef __EMSCRIPTEN__
++    if (canvas) {
++        web_set_palette(canvas);
++    }
++#endif
+ }
+ 
+ /** \brief Assign a palette to the canvas.
+@@ -190,6 +259,9 @@
+     /* printf("%s\n", __func__); */
+ 
+     canvas->palette = palette;
++#ifdef __EMSCRIPTEN__
++    web_set_palette(canvas);
++#endif
+ 
+     return 0;
+ }
+--- a/src/arch/headless/vsyncarch.c
++++ b/src/arch/headless/vsyncarch.c
+@@ -61,8 +61,15 @@
+ 
+ /* ------------------------------------------------------------------------- */
+ 
++#ifdef __EMSCRIPTEN__
++void vice_web_vsync(void);   /* c64-emulation/vm/src/vice_web.c: frame, input, reset, speed */
++#endif
++
+ void vsyncarch_presync(void)
+ {
++#ifdef __EMSCRIPTEN__
++    vice_web_vsync();
++#endif
+     ui_update_lightpen();
+     joystick();
+ }
+--- a/src/arch/shared/archdep_tick.c
++++ b/src/arch/shared/archdep_tick.c
+@@ -150,9 +150,19 @@
+ }
+ #endif
+ 
++#ifdef __EMSCRIPTEN__
++/* Computeum web host (c64-emulation/vm/src/vice_web.c): sleeps on the page's worker
++   (workerApi.sleep, Atomics.wait) and takes queued key events. */
++void vice_web_sleep(double seconds);
++#endif
++
+ /* Sleep a number of timer units. */
+ void tick_sleep(tick_t sleep_ticks)
+ {
++#ifdef __EMSCRIPTEN__
++    vice_web_sleep((double)TICK_TO_MICRO(sleep_ticks) / 1000000.0);
++    return;
++#endif
+ #ifdef OVERSLEEP_COMPENSATION
+ #   define OVERSLEEP_PUSH_FACTOR (0.99)
+ 
+--- a/src/sound.c
++++ b/src/sound.c
+@@ -90,6 +90,11 @@
+     /* the "native" platform specific drivers should come first, sorted by
+        priority (most wanted first) */
+ 
++#ifdef __EMSCRIPTEN__
++    /* Computeum web host: samples go to workerApi.enqueueAudio (c64-emulation/vm/src/vice_web.c) */
++    { "web", "Web worker sound output", sound_init_web_device, SOUND_PLAYBACK_DEVICE },
++#endif
++
+ #ifdef USE_PULSE
+     { "pulse", "Pulseaudio sound output", sound_init_pulse_device, SOUND_PLAYBACK_DEVICE },
+ #endif
+--- a/src/sound.h
++++ b/src/sound.h
+@@ -268,6 +268,9 @@
+ /* device initialization prototypes */
+ int sound_init_alsa_device(void);
+ int sound_init_dummy_device(void);
++#ifdef __EMSCRIPTEN__
++int sound_init_web_device(void);   /* c64-emulation/vm/src/vice_web.c */
++#endif
+ int sound_init_dump_device(void);
+ int sound_init_fs_device(void);
+ int sound_init_wav_device(void);

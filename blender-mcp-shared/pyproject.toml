@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "blender-mcp-shared"
+version = "1.0.3.1"
+description = "Blender Lab MCP server with a shared, lease-gated live Blender for multiple agents"
+requires-python = ">=3.10"
+license = "GPL-3.0-or-later"
+dependencies = [
+    "docutils",
+    "mcp[cli]>=1.2.0,<2",
+    "pyyaml",
+]
+
+[project.scripts]
+blender-mcp = "blmcp_shared:main"
+blender-mcp-shared = "blmcp_shared:main"
+blender-lock = "blmcp_shared.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["blmcp*", "blmcp_shared*"]
+
+[tool.setuptools.package-data]
+"blmcp" = ["data/prompts.yml", "data/api/**/*.rst", "data/manual/**/*.rst"]
+"blmcp_shared" = ["instructions.md"]
