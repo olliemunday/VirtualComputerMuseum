@@ -22,12 +22,12 @@ execFileSync('esbuild', [entry, '--bundle', '--format=esm', '--platform=node', `
 const m = await import(pathToFileURL(out).href);
 rmSync(tmp, { recursive: true, force: true });
 
-// Each preset and the hand-written configs it must match (the source in pc-emulation/ first, then the packaged copy).
+// Each preset and the hand-written configs it must match (the source in emulators/pc/ first, then the packaged copy).
 const GOLDEN = {
-  'pc-pvi486-win95': ['pc-emulation/vm/web/pvi486/86box.cfg', '3d-web/vms/pc-pvi486-win95/files/86box.cfg'],
-  'pc-p166-win95': ['pc-emulation/vm/web/86box.cfg', '3d-web/vms/pc-p166-win95/files/86box.cfg'],
-  'pc-ibm5150-basic': ['pc-emulation/vm/web/ibmpc5150/86box.cfg', '3d-web/vms/pc-ibm5150-basic/files/86box.cfg'],
-  'pc-deskpro386': ['pc-emulation/vm/web/deskpro386/86box.cfg', '3d-web/vms/pc-deskpro386/files/86box.cfg'],
+  'pc-pvi486-win95': ['emulators/pc/vm/web/pvi486/86box.cfg', '3d-web/vms/pc-pvi486-win95/files/86box.cfg'],
+  'pc-p166-win95': ['emulators/pc/vm/web/86box.cfg', '3d-web/vms/pc-p166-win95/files/86box.cfg'],
+  'pc-ibm5150-basic': ['emulators/pc/vm/web/ibmpc5150/86box.cfg', '3d-web/vms/pc-ibm5150-basic/files/86box.cfg'],
+  'pc-deskpro386': ['emulators/pc/vm/web/deskpro386/86box.cfg', '3d-web/vms/pc-deskpro386/files/86box.cfg'],
 };
 const ALLOWED = /^(hdd_01_fn|fdd_0\d_fn)$/;
 

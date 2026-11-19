@@ -2,12 +2,12 @@
 
 Digest of the engineering notes kept 2026-11-13 to 2026-11-15. Full notes (116 KB, ~1150 lines):
 `docs/archive/context-2026-11.md`. **Grep it, never Read it whole**; the index below gives line numbers for
-`Read` with offset/limit. Its older sections use pre-2026-11-16 paths (`vm/` = `mac-emulation/vm/`,
-`images/` = `mac-emulation/images/`, `dingusppc/` = `external-sources/dingusppc/`,
+`Read` with offset/limit. Its older sections use pre-2026-11-16 paths (`vm/` = `emulators/mac/vm/`,
+`images/` = `emulators/mac/images/`, `dingusppc/` = `external-sources/dingusppc/`,
 `infinite-mac/` = `external-sources/infinite-mac/`). Many paths it names (`qemu-ppc-spike/`, `bench/`,
 `dingus-*-run/`, old `backups/`) were deleted in its section 37.
 
-**Live reference for the Mac VMs: `mac-emulation/vm/README.md`.** The notes end on 2026-11-15; anything
+**Live reference for the Mac VMs: `emulators/mac/vm/README.md`.** The notes end on 2026-11-15; anything
 later is in that README and in the code.
 
 ## Historical: the QEMU track (notes' "START HERE", sections 0-18) - superseded
@@ -21,7 +21,7 @@ Do not follow its "Next steps".
 ## Current state (sections 19-43)
 
 - **Emulator:** DingusPPC (`external-sources/dingusppc`, branch `g4` off joevt/master, uncommitted changes;
-  patches snapshotted by `mac-emulation/vm/snapshot.sh`). Machine `imacg3` (G3 boot ROM, ATI Rage Pro) with
+  patches snapshotted by `emulators/mac/vm/snapshot.sh`). Machine `imacg3` (G3 boot ROM, ATI Rage Pro) with
   `--cpu 7400` (G4/AltiVec) for Mac OS X; a real iMac G4 board is not in DingusPPC and was not pursued (§41).
 - **3d-web runs it standalone** (§38): no Infinite Mac iframe; `src/vms.ts`, `src/vm/host.ts`,
   `src/vm/worker.ts`, `src/vm/disk.ts` (chunked disk). Data in `3d-web/vms/<id>/`. The `infinite-mac` dev
@@ -29,8 +29,8 @@ Do not follow its "Next steps".
 - **VMs:** `imac-g4-osx-10.1` (Mac OS X 10.1.5, default, Welcome assistant in ~90 s) and `imac-g3-os9`
   (Mac OS 9.2.2, 750 CPU, Finder in ~60 s, §43). Same wasm for both.
 - **Build:** wasm built in Docker container `dppc-wasm-build` (emcc 3.1.50; unset CFLAGS/CXXFLAGS/LDFLAGS;
-  LTO broken) - see §22 and §28; `mac-emulation/vm/build.sh` installs into 3d-web. Disks chunked with
-  `mac-emulation/vm/rechunk.py <image> <vm-id> <name>`.
+  LTO broken) - see §22 and §28; `emulators/mac/vm/build.sh` installs into 3d-web. Disks chunked with
+  `emulators/mac/vm/rechunk.py <image> <vm-id> <name>`.
 - **CPU path:** pre-decoded block cache + inline MMU fast path + inline hot ops (§25), then a region JIT
   (one wasm module per hot region, §27) with region links via wasm tail calls, lazy TLB context and
   multi-entry regions (§32). JIT_HOT 8000. Deterministic boot to guest 100 s: ~18-22 s emulator time.

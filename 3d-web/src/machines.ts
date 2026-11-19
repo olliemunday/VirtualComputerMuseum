@@ -373,7 +373,7 @@ export const MACHINES: Machine[] = [
     screenNormal: [0, 0, 1], screenInset: 0,
     powerParts: [], rig: false,
   },
-  // The Nintendo GameCube, in Dolphin (src/gamecube.ts, gamecube-emulation/). Listed once its model is in public/
+  // The Nintendo GameCube, in Dolphin (src/gamecube.ts, emulators/gamecube/). Listed once its model is in public/
   // (build.sh records every public/*.glb). Ready except for the names below, which depend on the model: set
   // `scale`, the TV's screen mesh and the console's power button. As the PlayStation, it plays on the Trinitron
   // PVM; the picture is 640x480 (4:3), or 16:9 with `gamecube: { widescreen: true }` (and `aspect: 16 / 9`).
@@ -388,7 +388,7 @@ export const MACHINES: Machine[] = [
   } satisfies Machine] : []),
   {
     // Modelled in metres (190 x 195 mm, as the real one). Runs Flycast with the real BIOS and Sonic Adventure 2
-    // (vms.ts DREAMCAST_SA2: the user's own media, linked into vms/ by dreamcast-emulation/vm/link-media.py). As the PlayStation, it stands beside a TV, a small Panasonic CRT
+    // (vms.ts DREAMCAST_SA2: the user's own media, linked into vms/ by emulators/dreamcast/vm/link-media.py). As the PlayStation, it stands beside a TV, a small Panasonic CRT
     // (modelled in centimetres) whose 'Display' mesh is the tube face ('CRT Glass' is the glass in front of it).
     // The console's 'Power Button' switches it on and off and its 'Power LED' shows it is on (playstation-panel.ts).
     // Its 'Eject Button' (top, right) pops the lid: 'Door Axis' sits on the hinge at the back and carries the 'Door'.

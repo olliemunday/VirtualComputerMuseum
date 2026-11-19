@@ -182,7 +182,7 @@
       "machine": "deskpro386",
       "device": { "section": "Compaq Deskpro 386", "keys": { "bios": "deskpro386" } },
       "nvrName": "deskpro386.nvr",
-      "defaultNvr": { "path": "nvr/deskpro386.nvr", "file": "deskpro386.nvr", "source": "pc-emulation/vm/web/deskpro386/deskpro386.nvr" },
+      "defaultNvr": { "path": "nvr/deskpro386.nvr", "file": "deskpro386.nvr", "source": "emulators/pc/vm/web/deskpro386/deskpro386.nvr" },
       "roms": [
         { "path": "roms/machines/deskpro386/1988-05-10.json.bin", "file": "deskpro386_1988-05-10.bin", "source": "machines/deskpro386/1988-05-10.json.bin" }
       ],

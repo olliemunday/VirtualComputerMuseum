@@ -152,7 +152,7 @@ export function startVm(definition: VmDefinition, options: VmOptions = {}): Vm {
   }
 
   const worker = new Worker(new URL('worker.js', import.meta.url), { type: 'module' });
-  // SwanStation and VICE map PC scan codes to the PlayStation pad / the C64 or PET matrix (ps1-emulation/vm/README.md, c64-emulation/vm/README.md).
+  // SwanStation and VICE map PC scan codes to the PlayStation pad / the C64 or PET matrix (emulators/ps1/vm/README.md, emulators/c64/vm/README.md).
   const isNext = definition.emulator === 'previous';
   const keyCodes = isNext ? NEXT_KEY_CODES : definition.emulator === '86box' || definition.emulator === 'swanstation' || definition.emulator === 'ppsspp' || definition.emulator === 'flycast' || definition.emulator === 'vice' || definition.emulator === 'xpet' || definition.emulator === 'apple2' ? PC_KEY_CODES : definition.emulator === 'arculator' ? ARCULATOR_KEY_CODES : ADB_KEY_CODES;
 

@@ -1,5 +1,5 @@
 // Writes the 86box.cfg for a build, in the same sections, keys and order as the hand-written configs
-// (vms/pc-pvi486-win95/files/86box.cfg and pc-emulation/vm/web/*/86box.cfg): [General], [Machine], the machine's
+// (vms/pc-pvi486-win95/files/86box.cfg and emulators/pc/vm/web/*/86box.cfg): [General], [Machine], the machine's
 // device section, [Video], the video card's section, [Input devices], [Sound], [Network], [Hard disks] (only with
 // a disk), [Floppy and CD-ROM drives]. No [Storage controllers]: every board here uses its onboard IDE.
 // buildFiles() lists the ROMs and default NVRAM the build needs, as emulator path -> path under vms/pc-parts/.

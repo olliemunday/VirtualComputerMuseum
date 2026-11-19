@@ -1,4 +1,4 @@
-// Types for the plain-JS PDP-7 core (copied from ../pdp7-emulation/src/pdp7.js).
+// Types for the plain-JS PDP-7 core (copied from ../emulators/pdp7/src/pdp7.js).
 export class PDP7 {
   echo: boolean;
   ttoManual: boolean;

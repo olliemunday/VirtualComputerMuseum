@@ -22,5 +22,5 @@ export const PC_KEY_CODES: Record<string, number> = {
 };
 
 // Arculator (the A3010) takes the PC codes plus three keys a PC has no place for, sent by the A3010 model's own
-// keys (machines.ts A3010_KEY_NAMES). Not PC scan codes: acorn-emulation/vm/src/arculator_web.c sdl_code() maps them.
+// keys (machines.ts A3010_KEY_NAMES). Not PC scan codes: emulators/acorn/vm/src/arculator_web.c sdl_code() maps them.
 export const ARCULATOR_KEY_CODES: Record<string, number> = { ...PC_KEY_CODES, IntlYen: 0x7d, NumpadHash: 0x7e, Pause: 0x145 };

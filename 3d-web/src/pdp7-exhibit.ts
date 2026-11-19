@@ -1,5 +1,5 @@
 // PDP-7 exhibit (pdp-7.html): a DEC PDP-7 running the original PDP-7 Unix (1969), with a Teletype
-// Model 33 ASR as its console. The machine is the plain-JS emulator from ../pdp7-emulation (copied to
+// Model 33 ASR as its console. The machine is the plain-JS emulator from ../emulators/pdp7 (copied to
 // src/pdp7/pdp7.js) in a worker (src/pdp7/pdp7-worker.ts); the teletype is the page: keys (real keyboard
 // or clicked on the model) go to the machine, and everything it prints, plus the local copy of what is
 // typed, comes out on the 33's paper at 10 characters a second, the carriage stepping across and the

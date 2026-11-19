@@ -1,7 +1,7 @@
 // A disk image stored as fixed-size, content-addressed chunks (<chunksUrl>/<hash>.chunk, listed in a
 // manifest; empty chunks have no file). Chunks are fetched on first use with synchronous requests,
 // which is allowed in a worker, and kept in memory. Same format as Infinite Mac's chunked disks, so
-// mac-emulation/vm/rechunk.py can refresh it.
+// emulators/mac/vm/rechunk.py can refresh it.
 //
 // With an overlay (disk-overlay.ts), chunks the guest has written are saved in the browser and read
 // from there instead of the server, so changes survive a reload. Without one, writes stay in memory

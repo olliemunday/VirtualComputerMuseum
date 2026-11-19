@@ -25,7 +25,7 @@
       "name": "vm-lan",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "mac-emulation/vm/lan-proxy.mjs"
+        "emulators/mac/vm/lan-proxy.mjs"
       ],
       "port": 8443
     },
@@ -33,7 +33,7 @@
       "name": "iphone4-web",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "iphone4-web/server.mjs",
+        "emulators/iphone4/web/server.mjs",
         "8090"
       ],
       "port": 8090
@@ -42,7 +42,7 @@
       "name": "pdp7-tty",
       "runtimeExecutable": "node",
       "runtimeArgs": [
-        "pdp7-emulation/server.mjs",
+        "emulators/pdp7/server.mjs",
         "8092"
       ],
       "port": 8092

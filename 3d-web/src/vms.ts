@@ -64,7 +64,7 @@ export type VmDefinition = {
 
 // The iMac G4 shown in the scene. DingusPPC has no iMac G4 board, so this is its iMac G3 machine
 // (G3 boot ROM, ATI Rage Pro) with a G4 (7400) CPU: 256 MB, Mac OS X 10.1.5, 1024x768 from the
-// firmware onwards. Keep in sync with ../mac-emulation/vm/vm.json.
+// firmware onwards. Keep in sync with ../emulators/mac/vm/vm.json.
 export const IMAC_G4_OSX: VmDefinition = {
   id: 'imac-g4-osx-10.1',
   name: 'iMac G4 (Mac OS X 10.1.5)',
@@ -88,7 +88,7 @@ export const IMAC_G4_OSX: VmDefinition = {
 };
 
 // iMac G3 (233 MHz, Bondi) running Mac OS 9.2.2, as in Infinite Mac's DingusPPC iMac G3: G3 (750) CPU,
-// 256 MB (two 128 MB banks), ATI Rage Pro, 800x600. Its NVRAM is Infinite Mac's untouched iMac G3 one (mac-emulation/vm/data/iMac-G3-233-nvram-os9.bin).
+// 256 MB (two 128 MB banks), ATI Rage Pro, 800x600. Its NVRAM is Infinite Mac's untouched iMac G3 one (emulators/mac/vm/data/iMac-G3-233-nvram-os9.bin).
 // The disk has its own partition map and drivers; Open Firmware finds the blessed System Folder.
 export const IMAC_G3_OS9: VmDefinition = {
   id: 'imac-g3-os9',
@@ -113,7 +113,7 @@ export const IMAC_G3_OS9: VmDefinition = {
 
 // A Pentium 166 PC running Windows 95 OSR2, in 86Box with its wasm JIT: MSI MS-5119 (i430FX, Award
 // BIOS), 16 MB, S3 Trio64V+, Sound Blaster 16, a 520 MB IDE disk. The files, the CMOS settings and
-// the disk come from pc-emulation/vm/web/ (package.sh puts them in vms/pc-p166-win95/). 86Box's VM
+// the disk come from emulators/pc/vm/web/ (package.sh puts them in vms/pc-p166-win95/). 86Box's VM
 // folder is the emulator's root directory, so its config and NVRAM sit there and the disk is
 // disks/win95.img, the page's chunked disk (src/wasm/host_js.c). The ROMs are user-supplied and must
 // stay on this machine.
@@ -144,7 +144,7 @@ export const PC_P166_WIN95: VmDefinition = {
 // (FAT32 using CHS): this BIOS has no INT 13h extensions, so with 0x0C the boot stops at "Disk I/O error".
 // 86box.cfg has the dynarec off (cpu_use_dynarec = 0): with the wasm JIT on this 486 the boot hangs after
 // the BIOS summary screen; the interpreter keeps 100% speed and reaches the desktop in about 1.5 minutes.
-// pc-emulation/vm/web/package-pvi486.sh puts the files and disk in vms/pc-pvi486-win95/ (notes there).
+// emulators/pc/vm/web/package-pvi486.sh puts the files and disk in vms/pc-pvi486-win95/ (notes there).
 // The ROMs are user-supplied and must stay on this machine.
 export const PC_PVI486_WIN95: VmDefinition = {
   id: 'pc-pvi486-win95',
@@ -163,7 +163,7 @@ export const PC_PVI486_WIN95: VmDefinition = {
 };
 
 // The IBM PC 5150 (1981): 8088 at 4.77 MHz, 64 KB, IBM CGA, PC keyboard, no disks. With nothing to boot the
-// BIOS drops into ROM Cassette BASIC. Files from pc-emulation/vm/web/package-5150.sh (ROMs user-supplied,
+// BIOS drops into ROM Cassette BASIC. Files from emulators/pc/vm/web/package-5150.sh (ROMs user-supplied,
 // keep local). The 5150 has no CMOS, so nothing is saved.
 export const PC_IBM5150: VmDefinition = {
   id: 'pc-ibm5150-basic',
@@ -184,7 +184,7 @@ export const PC_IBM5150: VmDefinition = {
 // (86Box models only the 4 MB board: at 1 MB the BIOS's memory test fails), the Compaq
 // Enhanced Color Graphics Board (EGA, 256 KB) driving the Compaq Color Monitor, AT keyboard, a 1.2 MB 5.25"
 // and a 1.44 MB 3.5" floppy drive, Compaq BIOS 05/10/88 (the 09/04/86 one predates 1.44 MB drives). No disks
-// yet. Files from pc-emulation/vm/web/package-deskpro386.sh (ROMs user-supplied, keep local). The CMOS comes set
+// yet. Files from emulators/pc/vm/web/package-deskpro386.sh (ROMs user-supplied, keep local). The CMOS comes set
 // up for this configuration, as Compaq's SETUP diskette leaves it (deskpro386/make-cmos.py); without it POST
 // stops at error 162. 86Box writes changes to nvr/deskpro386.nvr, kept in the browser.
 export const PC_DESKPRO386: VmDefinition = {
@@ -217,12 +217,12 @@ export const MAC_128K_SYSTEM1: VmDefinition = {
   args: ['--rom', 'Mac-128K.rom', '--gestalt-id', '1', '--ram-size', '131072', '--use-mouse-deltas', '--floppy', 'System 1.0.dsk'],
 };
 
-// A Sony PlayStation (SCPH-1001 class) in SwanStation (ps1-emulation/vm/): interpreter CPU, software GPU,
+// A Sony PlayStation (SCPH-1001 class) in SwanStation (emulators/ps1/vm/): interpreter CPU, software GPU,
 // pad 1 on the keyboard (arrows = D-pad, Z/X/A/S = Cross/Circle/Square/Triangle, Enter = Start, Shift = Select,
 // Q/W/E/R = L1/R1/L2/R2). No BIOS and no disc: the core boots OpenBIOS, which shows a rotating cube.
 // A disc later: its .cue in `files` (e.g. 'game.cue': 'files/game.cue'), the .bin it names as a chunked disk
 // ({ name: 'game.bin', manifest: 'disk/manifest.json', chunks: 'disk/chunks' }, made with
-// mac-emulation/vm/rechunk.py as the PCs' are) and args ['game.cue']. The core reads the .bin through
+// emulators/mac/vm/rechunk.py as the PCs' are) and args ['game.cue']. The core reads the .bin through
 // workerApi.disks by its file name. A Sony BIOS would go in `files` as bios.bin (kept local).
 export const PS1_OPENBIOS: VmDefinition = {
   id: 'ps1-openbios',
@@ -234,10 +234,10 @@ export const PS1_OPENBIOS: VmDefinition = {
   args: [],
 };
 
-// A Sony PSP (PSP-2000, 480x272 @ 59.94 Hz) in PPSSPP's libretro core (psp-emulation/vm/): the IR interpreter
+// A Sony PSP (PSP-2000, 480x272 @ 59.94 Hz) in PPSSPP's libretro core (emulators/psp/vm/): the IR interpreter
 // and the software renderer, drawing on 4 pthreads (?vm_args=--threads=N for another count, 0 to draw on the
 // emulator's thread; the single-threaded build ppsspp-st as the fallback), with a frontend of its own
-// (psp-emulation/vm/src/ppsspp_main.c).
+// (emulators/psp/vm/src/ppsspp_main.c).
 // The PSP has no boot screen, so it runs a program: the PSPSDK's gu/cube sample (BSD licence; the prebuilt copy
 // in external-sources/ppsspp/pspautotests/demos/cube.pbp, put in vms/psp-homebrew/files/ by
 // build-ppsspp-wasm.sh web). Keys: arrows = D-pad, Z/X/A/S = Cross/Circle/Square/Triangle, Q/W = L/R,
@@ -255,11 +255,11 @@ export const PSP_HOMEBREW: VmDefinition = {
   args: ['/cube.pbp'],
 };
 
-// A Sega Dreamcast in Flycast's libretro core (dreamcast-emulation/vm/): the SH4 and ARM7 interpreters (no dynarec)
+// A Sega Dreamcast in Flycast's libretro core (emulators/dreamcast/vm/): the SH4 and ARM7 interpreters (no dynarec)
 // and the GLES3 renderer on WebGL2 in the emulator worker, with a frontend of its own
-// (dreamcast-emulation/vm/src/flycast_main.cpp). No Sega BIOS: Flycast's HLE BIOS (reios) boots the content directly,
+// (emulators/dreamcast/vm/src/flycast_main.cpp). No Sega BIOS: Flycast's HLE BIOS (reios) boots the content directly,
 // and without content there is nothing to boot. So it runs a test program generated locally
-// (dreamcast-emulation/vm/make-test-elf.py, a hand-assembled SH4 ELF that draws a moving colour gradient straight
+// (emulators/dreamcast/vm/make-test-elf.py, a hand-assembled SH4 ELF that draws a moving colour gradient straight
 // into the framebuffer), put in vms/dreamcast-test/files/. Keys: arrows = D-pad, Z/X/A/S = A/B/X/Y, Q/W = L/R
 // triggers, Enter = Start. A disc later: a .cdi/.gdi/.chd in `files` (or a big one as a chunked disk, read through
 // workerApi.disks by its file name) and its name in `args`. dc_boot.bin + dc_flash.bin in `files` (kept local) would
@@ -275,7 +275,7 @@ export const DREAMCAST_TEST: VmDefinition = {
 };
 
 // The Dreamcast with the user's own BIOS (dc_boot.bin + dc_flash.bin) and an empty tray: it boots to the system
-// menu. The media stay in dreamcast-emulation/Dreamcast/ (local, never published); dreamcast-emulation/vm/link-media.py
+// menu. The media stay in emulators/dreamcast/Dreamcast/ (local, never published); emulators/dreamcast/vm/link-media.py
 // symlinks them into vms/dreamcast-bios/ and vms/dreamcast-sa2/. The frontend moves the two files into dc/ for the
 // core, in MEMFS, so the flash and the settings the BIOS writes are not kept. Picked with ?vm=dreamcast-bios.
 export const DREAMCAST_BIOS: VmDefinition = {
@@ -307,7 +307,7 @@ export const DREAMCAST_SA2: VmDefinition = {
 };
 
 // An Apple //e (Enhanced: 65C02, 128 KB with the extended 80-column card, 80 columns, NTSC colour) in AppleWin-rs
-// (apple2-emulation/vm/): its emulation crates built to plain wasm, with a small frontend (src/lib.rs) and the
+// (emulators/apple2/vm/): its emulation crates built to plain wasm, with a small frontend (src/lib.rs) and the
 // worker module apple2.js. The ROMs are compiled into the wasm (AppleWin-rs ships them), so there are no files.
 // No Disk II yet: with nothing to boot the monitor starts Applesoft BASIC at the ] prompt. The PC keyboard types
 // directly (Esc, Return, arrows, Backspace = DELETE; Alt/Cmd left = Open Apple, right = Closed Apple).
@@ -321,8 +321,8 @@ export const APPLE_II: VmDefinition = {
   args: [],
 };
 
-// A Commodore 64 (PAL, 6510, 64 KB, VIC-II, SID) in VICE 3.10's x64sc (c64-emulation/vm/): the headless UI with
-// a web frontend (c64-emulation/vm/src/vice_web.c). No disks and no drive (the 1541 is off), so it powers up to
+// A Commodore 64 (PAL, 6510, 64 KB, VIC-II, SID) in VICE 3.10's x64sc (emulators/c64/vm/): the headless UI with
+// a web frontend (emulators/c64/vm/src/vice_web.c). No disks and no drive (the 1541 is off), so it powers up to
 // BASIC V2's READY prompt. The keyboard is mapped by position to the C64's (Esc = RUN/STOP, Tab/Ctrl = CTRL,
 // Alt/Cmd = Commodore, Home = CLR/HOME, Backspace = DEL; the full table is in vice_web.c and the README).
 // The three ROMs ship with VICE (GPL) and are in vms/c64-basic/files/. -default ignores any vicerc, and
@@ -346,7 +346,7 @@ export const C64_BASIC: VmDefinition = {
 };
 
 // A Commodore PET 2001 (the 2001-8N: 6502 at 1 MHz, 8 KB, 40 x 25 monochrome text, graphics keyboard) in VICE
-// 3.10's xpet (c64-emulation/vm/), with the same web frontend as the C64 (vice_web.c picks the PET keyboard by
+// 3.10's xpet (emulators/c64/vm/), with the same web frontend as the C64 (vice_web.c picks the PET keyboard by
 // machine_class). `-model 2001` loads the original ROMs: BASIC 1, kernal 1 and the 2001's editor and character
 // set; it powers up to "*** COMMODORE BASIC *** 7167 BYTES FREE" and READY. The PET's digits are only on its
 // keypad, so the keyboard is mapped by character, as printed on the PC's keys (Shift+2 = @, Shift+' = ", digits
@@ -379,7 +379,7 @@ export const PET_2001_BASIC: VmDefinition = {
 // arguments: it reads its settings from previous.cfg, made from Infinite Mac's PreviousConfig.txt with the
 // values its configToPreviousConfig() uses for a NeXTcube (ROM Rev 2.5 v66, NBIC, booting from SCSI).
 // The disk is Infinite Mac's NeXTStep 2.2 HD image (its GitHub release next-disk-images-2025-08-14),
-// chunked with ../mac-emulation/vm/rechunk.py. Previous expects a file for every disk named in its
+// chunked with ../emulators/mac/vm/rechunk.py. Previous expects a file for every disk named in its
 // settings, so an empty one stands in for it; the data itself comes through workerApi.disks.
 export const NEXT_CUBE_NEXTSTEP: VmDefinition = {
   id: 'next-cube-nextstep-2.2',
@@ -396,8 +396,8 @@ export const NEXT_CUBE_NEXTSTEP: VmDefinition = {
 };
 
 // An Acorn Archimedes A3010 (ARM250 at 12 MHz, MEMC1a, 2 MB, 82C711 with a 1.6 MB floppy drive, no hard disc)
-// running RISC OS 3.11 in Arculator 2.2 (acorn-emulation/vm/): its core with a web frontend
-// (acorn-emulation/vm/src/arculator_web.c) in place of the wx/SDL GUI. It boots to the RISC OS desktop from ROM
+// running RISC OS 3.11 in Arculator 2.2 (emulators/acorn/vm/): its core with a web frontend
+// (emulators/acorn/vm/src/arculator_web.c) in place of the wx/SDL GUI. It boots to the RISC OS desktop from ROM
 // (no disc in the drive). The machine is set by files/a3010.cfg (Arculator's machine config) and files/arc.cfg
 // (global: drive noise off). The ROM is the user's own and is not shipped: files/ROM311, the 2 MB RISC OS 3.11
 // image (one file; a set split in several parts goes in concatenated in alphabetical order, as Arculator loads

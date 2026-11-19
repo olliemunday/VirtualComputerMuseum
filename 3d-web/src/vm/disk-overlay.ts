@@ -13,7 +13,7 @@
 // is written, so a tab closed mid-write never leaves the index pointing at a half-written slot.
 //
 // The header holds a fingerprint of the disk's manifest: when the stored disk is rebuilt
-// (mac-emulation/vm/rechunk.py), the saved changes no longer fit it and are discarded.
+// (emulators/mac/vm/rechunk.py), the saved changes no longer fit it and are discarded.
 //
 // A sync access handle is exclusive, so a second tab running the same VM cannot open the files; it
 // runs with in-memory writes as before.

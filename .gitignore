@@ -4,11 +4,12 @@
 # Third-party / data / scratch
 /external-sources/
 /devices/
+/emulators/iphone4/devices/
 /temp/
 /backups/
 /_archive-*/
-/dreamcast-emulation/Dreamcast/
-/mac-emulation/images/
+/emulators/dreamcast/Dreamcast/
+/emulators/mac/images/
 /3d-web/vms/
 /3d-web/certs/
 
@@ -20,8 +21,8 @@
 /3d-web/dist/
 /3d-web/src/vm/emulators/
 *.gen.ts
-/iphone4-web/build-*/
-/pc-emulation/vm/web/build/
+/emulators/iphone4/web/build-*/
+/emulators/pc/vm/web/build/
 *.egg-info/
 __pycache__/
 *.pyc
@@ -64,7 +65,7 @@ compile_commands.json
 .claude/settings.local.json
 
 # Bundled Blender docs corpus, model source meshes, disk images, generated data
-/blender-mcp-shared/blmcp/data/
+/tools/blender-mcp-shared/blmcp/data/
 /3d-web/models/**/*.fbx
 /3d-web/models/**/*.obj
 /3d-web/models/**/*.dae
@@ -73,4 +74,4 @@ compile_commands.json
 *.dmg
 *.fs
 *.nvr
-/mac-emulation/vm/patches/*.js
+/emulators/mac/vm/patches/*.js

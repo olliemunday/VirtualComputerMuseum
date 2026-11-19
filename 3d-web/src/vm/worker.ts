@@ -10,36 +10,36 @@ import { SavedFiles, type EmscriptenFS } from './saved-files';
 
 const EMULATORS: Record<string, () => Promise<{ default: (module: Record<string, unknown>) => Promise<unknown> }>> = {
   dingusppc: () => import('./emulators/dingusppc.js'),
-  // 86Box (PC) with its wasm JIT; built by pc-emulation/vm/build-86box-wasm.sh web. Its threads are
+  // 86Box (PC) with its wasm JIT; built by emulators/pc/vm/build-86box-wasm.sh web. Its threads are
   // more workers (86Box.worker.js, next to it); main() runs here.
   '86box': () => import('./emulators/86Box.js'),
   // Snow (Macintosh 128K/512K/Plus/...), the same prebuilt module Infinite Mac uses; no threads.
   snow: () => import('./emulators/snow.js'),
   // Previous (NeXT computers), the same prebuilt module Infinite Mac uses; no threads. It reads /previous.cfg.
   previous: () => import('./emulators/previous.js'),
-  // SwanStation (PlayStation), a libretro core with its own frontend (ps1-emulation/vm/src/swanstation_main.c);
-  // built by ps1-emulation/vm/build-swanstation-wasm.sh web. No threads; main() runs here.
+  // SwanStation (PlayStation), a libretro core with its own frontend (emulators/ps1/vm/src/swanstation_main.c);
+  // built by emulators/ps1/vm/build-swanstation-wasm.sh web. No threads; main() runs here.
   swanstation: () => import('./emulators/swanstation.js'),
-  // PPSSPP (PSP), the libretro core with its own frontend (psp-emulation/vm/src/ppsspp_main.c); built by
-  // psp-emulation/vm/build-ppsspp-wasm.sh web. main() runs here; the software renderer draws on its threads
+  // PPSSPP (PSP), the libretro core with its own frontend (emulators/psp/vm/src/ppsspp_main.c); built by
+  // emulators/psp/vm/build-ppsspp-wasm.sh web. main() runs here; the software renderer draws on its threads
   // (more workers, ppsspp.worker.js next to it, as 86Box's). The rest of the core's thread work runs inline.
   ppsspp: () => import('./emulators/ppsspp.js'),
   // Its single-threaded build (build-ppsspp-wasm.sh web-st), for pages that can't run threads (host.ts).
   'ppsspp-st': () => import('./emulators/ppsspp-st.js'),
-  // Flycast (Dreamcast), the libretro core with its own frontend (dreamcast-emulation/vm/src/flycast_main.cpp);
-  // built by dreamcast-emulation/vm/build-flycast-wasm.sh web. No threads; main() runs here and draws with the
+  // Flycast (Dreamcast), the libretro core with its own frontend (emulators/dreamcast/vm/src/flycast_main.cpp);
+  // built by emulators/dreamcast/vm/build-flycast-wasm.sh web. No threads; main() runs here and draws with the
   // core's GLES3 renderer on a WebGL2 context of an OffscreenCanvas it creates in this worker, read back per frame.
   flycast: () => import('./emulators/flycast.js'),
-  // VICE x64sc (Commodore 64), headless UI with its own frontend (c64-emulation/vm/src/vice_web.c); built by
-  // c64-emulation/vm/build-vice-wasm.sh web. No threads; VICE's main() runs here and sleeps in workerApi.sleep.
+  // VICE x64sc (Commodore 64), headless UI with its own frontend (emulators/c64/vm/src/vice_web.c); built by
+  // emulators/c64/vm/build-vice-wasm.sh web. No threads; VICE's main() runs here and sleeps in workerApi.sleep.
   vice: () => import('./emulators/vice.js'),
   // VICE xpet (Commodore PET 2001), the same frontend (vice_web.c) and build script (build-vice-wasm.sh web pet).
   xpet: () => import('./emulators/xpet.js'),
-  // Arculator (Acorn Archimedes A3010), its core with its own frontend (acorn-emulation/vm/src/arculator_web.c);
-  // built by acorn-emulation/vm/build-arculator-wasm.sh web. No threads; main() runs here and sleeps in workerApi.sleep.
+  // Arculator (Acorn Archimedes A3010), its core with its own frontend (emulators/acorn/vm/src/arculator_web.c);
+  // built by emulators/acorn/vm/build-arculator-wasm.sh web. No threads; main() runs here and sleeps in workerApi.sleep.
   arculator: () => import('./emulators/arculator.js'),
   // AppleWin-rs (Apple //e), plain wasm32-unknown-unknown Rust with its own JS module in place of Emscripten glue
-  // (apple2-emulation/vm/); built by apple2-emulation/vm/build-apple2-wasm.sh. No threads; its main loop runs here
+  // (emulators/apple2/vm/); built by emulators/apple2/vm/build-apple2-wasm.sh. No threads; its main loop runs here
   // and sleeps in workerApi.sleep.
   apple2: () => import('./emulators/apple2.js'),
 };

@@ -1,6 +1,6 @@
 // The Nintendo GameCube: Dolphin (external-sources/dolphin_web, its prebuilt WebAssembly core and engine)
 // running in a hidden same-origin iframe (public/gamecube/embed.html, installed by
-// ../gamecube-emulation/package.sh). The engine renders into its own worker-owned canvas; each frame it
+// ../emulators/gamecube/package.sh). The engine renders into its own worker-owned canvas; each frame it
 // presents is copied (on the GPU) into a canvas here, which is the model's screen texture.
 //
 // Why an iframe rather than importing the engine: dolphin_web reads every option from its page's query
