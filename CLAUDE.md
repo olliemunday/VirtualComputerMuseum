@@ -47,6 +47,7 @@ esbuild single binary (no npm, no Vite; three.js vendored in `vendor/`). `3d-web
 
 ## Hidden files and how to reach them
 Root `.ignore` hides from Grep/Glob (still readable/searchable by explicit path): `external-sources/`, `devices/`, `temp/`, `backups/`, `_archive-*/`, `docs/archive/`, `3d-web/{dist,vms,vendor,public/draco}/`, `3d-web/src/vm/emulators/`, `*.gen.ts`, `**/vm/build/`, `**/target/`, `iphone4-web/build-*/`, `mac-emulation/images/`, `blender-mcp-shared/blmcp/data/`, `3d-web/models/*/reference/`, `*.log`, `*.map`, `compile_commands.json`, `mac-emulation/vm/data/*.json`, `3d-web/public/gamecube/src/upstream-*`, `3d-web/public/iphone/dist/` (full list: root `.ignore`). To search one, pass its path (e.g. Grep path `external-sources/dingusppc`).
+The root is a git repo for our own code only; `.gitignore` also hides binaries (`*.glb`, `*.wasm`, model textures/meshes, disk images) from Grep/Glob, so use `ls` to find them. `external-sources/*` are separate repos: always `git -C <repo>`.
 Read is denied (`.claude/settings.json`) on `devices/`, `temp/`, `_archive-*/`, `3d-web/vms/**/chunks/`, `mac-emulation/images/`, `*.wasm`.
 
 ## Docs and file conventions
