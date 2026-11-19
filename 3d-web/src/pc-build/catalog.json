@@ -257,11 +257,11 @@
   ],
 
   "hdd": [
-    { "id": "ide-210mb", "name": "IDE 210 MB", "cylinders": 989, "heads": 12, "sectors": 35, "speed": "1993_4000rpm", "model": null },
-    { "id": "ide-420mb", "name": "IDE 420 MB", "cylinders": 812, "heads": 16, "sectors": 63, "speed": "1994_4500rpm", "model": null },
-    { "id": "ide-504mb", "name": "IDE 504 MB", "cylinders": 1024, "heads": 16, "sectors": 63, "speed": "1995_5200rpm", "model": null },
-    { "id": "ide-540mb-win95", "name": "IDE 540 MB (the Win95 VMs' disk)", "cylinders": 1054, "heads": 16, "sectors": 63, "speed": "1997_5400rpm", "model": null },
-    { "id": "ide-1.2gb", "name": "IDE 1.2 GB", "cylinders": 2328, "heads": 16, "sectors": 63, "speed": "1996_5400rpm", "model": null }
+    { "id": "ide-210mb", "name": "IDE 210 MB", "cylinders": 989, "heads": 12, "sectors": 35, "speed": "1993_4000rpm", "model": "hard-drive-ide-1.glb" },
+    { "id": "ide-420mb", "name": "IDE 420 MB", "cylinders": 812, "heads": 16, "sectors": 63, "speed": "1994_4500rpm", "model": "hard-drive-ide-1.glb" },
+    { "id": "ide-504mb", "name": "IDE 504 MB", "cylinders": 1024, "heads": 16, "sectors": 63, "speed": "1995_5200rpm", "model": "hard-drive-ide-1.glb" },
+    { "id": "ide-540mb-win95", "name": "IDE 540 MB (the Win95 VMs' disk)", "cylinders": 1054, "heads": 16, "sectors": 63, "speed": "1997_5400rpm", "model": "hard-drive-ide-1.glb" },
+    { "id": "ide-1.2gb", "name": "IDE 1.2 GB", "cylinders": 2328, "heads": 16, "sectors": 63, "speed": "1996_5400rpm", "model": "hard-drive-ide-1.glb" }
   ],
 
   "fdd": [

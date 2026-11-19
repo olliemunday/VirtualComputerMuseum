@@ -1,5 +1,5 @@
 // Builds the custom tower's 3D model from a Build: the case GLB, the board at the case's Mount_Board, the CPU, SIMMs
-// and cards at the board's Mount_* empties, and drives at the case's bay mounts. Each part's GLB has its root at
+// and cards at the board's Mount_* empties, and drives (the hard drive too, set back behind a blank) at the case's bay mounts. Each part's GLB has its root at
 // the origin, so it is added to its mount with an identity transform (add(), not attach(): the mount carries the
 // placement). That reproduces the merged pc-tower-3.glb exactly.
 //
@@ -54,7 +54,12 @@ export function caseFileFor(build: Build): string {
   return catalog.case.find((c) => c.model)!.model!;
 }
 
-type Want = { file: string; parent: 'case' | 'board'; mount: string; rename?: (o: THREE.Object3D) => void };
+// offset: the part's position in its mount's frame (glTF Y-up, metres); default the mount itself.
+type Want = { file: string; parent: 'case' | 'board'; mount: string; offset?: [number, number, number]; rename?: (o: THREE.Object3D) => void };
+
+// A hard drive sits in a 3.5" bay behind the bay's blank cover: 20 mm back from a front-panel drive's position, so
+// its front is flush with the drive cage's front edge (Mount_Bay* puts a 148 mm drive flush with the bezel).
+const HDD_SETBACK = 0.02;
 
 // Where each part goes for this build, keyed by role ('board', 'cpu', 'ram0', 'gpu', 'fdd0', 'cdrom', ...).
 function plan(build: Build): { wants: Map<string, Want>; hide: Set<string> } {
@@ -116,6 +121,12 @@ function plan(build: Build): { wants: Map<string, Want>; hide: Set<string> } {
     if (!bay || !bay.mount || !part.model) continue;
     wants.set(`${d.role}:${bay.id}`, { file: part.model, parent: 'case', mount: bay.mount });
     if (bay.blank) hide.add(bay.blank);
+  }
+  // The hard drive takes a bay the front-panel drives left free, and keeps that bay's blank cover.
+  const hdd = findPart('hdd', build.hdd);
+  if (hdd?.model) {
+    const bay = take('35');
+    if (bay?.mount) wants.set(`hdd:${bay.id}`, { file: hdd.model, parent: 'case', mount: bay.mount, offset: [0, 0, -HDD_SETBACK] });
   }
   return { wants, hide };
 }
@@ -185,6 +196,7 @@ export async function assembleTower(build: Build, load: Loader): Promise<Tower> 
       obj.name = `part:${role}`;
       w.rename?.(obj);
       shadows(obj);
+      if (w.offset) obj.position.fromArray(w.offset);
       mount.add(obj);
       placed.set(role, { obj, want: w });
       changed = true;
