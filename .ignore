@@ -24,7 +24,6 @@
 /3d-web/public/iphone/dist/
 /iphone4-web/build-*/
 /mac-emulation/images/
-/mac-emulation/vm/data/*.json
 *.egg-info/
 __pycache__/
 *.log
@@ -39,3 +38,4 @@ compile_commands.json
 
 # Archived docs: grep, never read whole
 /docs/archive/
+/mac-emulation/vm/patches/*.js

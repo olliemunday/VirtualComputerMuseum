@@ -118,7 +118,7 @@ The dingusppc repository does not have these changes committed. `mac-emulation/v
 - `dingusppc.diff` + `dingusppc-new-files.tar.gz`: apply with `git apply`, then untar in the repository root.
 - `dingusppc.js`, `dingusppc.wasm`: the built emulator.
 - `infinite-mac.diff`: historical; the Infinite Mac changes from before 3d-web ran the VM itself.
-- `data/`: NVRAM, disk manifest, and an unused EDID with a 1024x768 @ 95 Hz timing.
+- `data/`: NVRAM and an unused EDID with a 1024x768 @ 95 Hz timing. The disk manifest lives only in `3d-web/vms/imac-g4-osx-10.1/disk/`.
 
 Not included (local files): the iMac ROM, the ATI ROM and the disk image (all in `3d-web/vms/` and `mac-emulation/images/`).
 

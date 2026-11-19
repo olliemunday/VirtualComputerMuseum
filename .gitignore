@@ -72,5 +72,5 @@ compile_commands.json
 /3d-web/models/**/*.meta
 *.dmg
 *.fs
-/mac-emulation/vm/data/*.json
 *.nvr
+/mac-emulation/vm/patches/*.js
