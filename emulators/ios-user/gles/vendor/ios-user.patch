@@ -1,0 +1,114 @@
+--- a/hw/arm/gles-host.c	2026-11-26 23:57:10
++++ b/hw/arm/gles-host.c	2026-11-26 23:58:01
+@@ -5311,10 +5311,32 @@
+  */
+ static uint64_t *gles_page_gen, gles_gen;
+ static size_t gles_page_gen_len;
++#ifdef IOS_USER
++/* ios-user: ram_addr_t is a host address, far too sparse to index an array; keep the
++ * generations in a hash keyed by host page. */
++static GHashTable *gles_page_gen_tab;
++static uint64_t gles_page_gen_get(ram_addr_t ram)
++{
++    gpointer v = gles_page_gen_tab ?
++        g_hash_table_lookup(gles_page_gen_tab, GSIZE_TO_POINTER(ram >> TARGET_PAGE_BITS)) : NULL;
++    return v ? *(uint64_t *)v : 0;
++}
++static void gles_page_gen_set(ram_addr_t ram, uint64_t gen)
++{
++    if (!gles_page_gen_tab) gles_page_gen_tab = g_hash_table_new_full(g_direct_hash, g_direct_equal, NULL, g_free);
++    uint64_t *v = g_hash_table_lookup(gles_page_gen_tab, GSIZE_TO_POINTER(ram >> TARGET_PAGE_BITS));
++    if (!v) {
++        v = g_new(uint64_t, 1);
++        g_hash_table_insert(gles_page_gen_tab, GSIZE_TO_POINTER(ram >> TARGET_PAGE_BITS), v);
++    }
++    *v = gen;
++}
++#endif
+ 
+ /* The RAM offset of the page at `va` as the calling process maps it now, and
+  * may read it: the page walk alone would hand an unprivileged caller kernel
+  * pages. (Not write: the SGX writes surfaces a process maps read-only.) */
++#ifndef IOS_USER
+ /* DMA marks VGA-dirty only on a logged region: log each RAM region a surface lives in, once. */
+ static void gles_log_region(MemoryRegion *mr)
+ {
+@@ -5328,7 +5350,21 @@
+         }
+     }
+ }
++#endif
+ 
++#ifdef IOS_USER
++/* ios-user: the page's host address in the calling task's address space (gles_compat.h). */
++static void gles_log_region(void *mr) { (void)mr; }
++static bool gles_page_ram(CPUState *cpu, vaddr va, ram_addr_t *ram)
++{
++    void *host = cpu && cpu->translate && va <= UINT32_MAX ?
++        cpu->translate(cpu->opaque, (uint32_t)(va & TARGET_PAGE_MASK), false) : NULL;
++    if (!host) return false;
++    gles_log_region(NULL);
++    *ram = (ram_addr_t)host;
++    return true;
++}
++#else
+ static bool gles_page_ram(CPUState *cpu, vaddr va, ram_addr_t *ram)
+ {
+     MemTxAttrs attrs = {};
+@@ -5351,6 +5387,7 @@
+     *ram = memory_region_get_ram_addr(mr) + xlat;
+     return true;
+ }
++#endif
+ 
+ /* RAM offsets of pages[from..n) of the surface at `base` (page index from base's
+  * page). Returns how many of the n are known: the first unmapped (or not RAM)
+@@ -5475,6 +5512,11 @@
+                 continue;
+             }
+             any = true;
++#ifdef IOS_USER
++            (void)page;
++            gles_page_gen_set(s->pages[k], ++gles_gen);
++            continue;
++#endif
+             if (page >= gles_page_gen_len) {
+                 size_t len = MAX(page + 1, gles_page_gen_len * 2);
+ 
+@@ -5494,7 +5536,12 @@
+     for (unsigned i = 0; i < s->npages && !changed; i++) {
+         size_t page = s->pages[i] >> TARGET_PAGE_BITS;
+ 
++#ifdef IOS_USER
++        (void)page;
++        changed = gles_page_gen_get(s->pages[i]) > s->gen;
++#else
+         changed = page < gles_page_gen_len && gles_page_gen[page] > s->gen;
++#endif
+     }
+     return changed;
+ }
+@@ -5669,7 +5716,12 @@
+     for (unsigned i = 0; i < s->npages; i++) {
+         size_t page = s->pages[i] >> TARGET_PAGE_BITS;
+ 
++#ifdef IOS_USER
++        (void)page;
++        if (i != last && !(gles_page_gen_get(s->pages[i]) > s->gen)) continue;
++#else
+         if (i != last && !(page < gles_page_gen_len && gles_page_gen[page] > s->gen)) continue;
++#endif
+         if (!gles_page_ram(cpu, (s->base & TARGET_PAGE_MASK) + (vaddr)i * TARGET_PAGE_SIZE, &now) ||
+             now != s->pages[i]) {
+             return false;
+@@ -10122,8 +10174,8 @@
+ }
+ 
+ static void gles_drop_all(void);
+-#ifdef GLES_HOST_ANGLE
+-static void gles_snapshot_register(void) {} /* migration blocker is held for live EGL state */
++#if defined(GLES_HOST_ANGLE) || defined(IOS_USER)
++static void gles_snapshot_register(void) {} /* migration blocker is held for live EGL state; ios-user has no snapshots */
+ #else
+ #include "gles-host-snapshot.c.inc"
+ #endif

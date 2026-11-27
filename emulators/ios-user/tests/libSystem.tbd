@@ -1,0 +1,18 @@
+--- !tapi-tbd
+tbd-version: 4
+targets: [ armv7-ios ]
+install-name: /usr/lib/libSystem.B.dylib
+current-version: 125.2.1
+exports:
+  - targets: [ armv7-ios ]
+    symbols: [ _printf, _usleep, _strcmp, _puts, _putchar, ___stack_chk_guard, ___stack_chk_fail, _memset, _memcpy, _bzero, _exit, __exit, _fork, _pipe, _read, _write, _close, _getpid, _getppid, _waitpid, _kill, _signal,
+               _alarm, _pause, _fflush, _posix_spawn, _notify_register_mach_port, _notify_post, _notify_register_check,
+               _notify_check, _mach_msg, _dispatch_get_global_queue, _dispatch_async_f, _dispatch_semaphore_create,
+               _dispatch_semaphore_wait, _dispatch_semaphore_signal, _pthread_self, _pthread_mach_thread_np, _dlopen, _dlsym, _mach_task_self_,
+               _mach_port_allocate, _mach_port_insert_right, _mach_port_deallocate, _mach_port_mod_refs, _mach_port_destroy, dyld_stub_binder, _malloc, _free, _realloc, _strdup, _atoi, _pthread_create, _pthread_join, _OSSpinLockLock, _OSSpinLockUnlock, _OSAtomicAdd32Barrier, _OSMemoryBarrier, _kqueue, _kevent, _socketpair,
+               _pthread_mutex_init, _pthread_mutex_lock, _pthread_mutex_unlock,
+               _pthread_detach, _pthread_exit, _pthread_attr_init, _pthread_attr_setdetachstate, _pthread_get_stackaddr_np, _pthread_get_stacksize_np, _sched_yield,
+               _thread_get_state, ___error, _sem_open, _sem_close, _sem_unlink, _sem_wait, _sem_trywait, _sem_post,
+               _open, _unlink, _memcmp, _getxattr, _setxattr, _listxattr, _removexattr,
+               _getifaddrs, _freeifaddrs, _socket, _connect, _send, _recv, _getaddrinfo, _freeaddrinfo, _if_nametoindex, _strlen, _ioctl, _getsockname ]
+...
