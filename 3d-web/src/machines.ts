@@ -900,6 +900,8 @@ export const MACHINES: Machine[] = [
     // Once the cover is off the tower turns 25° so its open (left) side faces the viewer; the cover is set down further right to make room.
     cover: { node: 'One-piece top and side panel', screws: ['Case Screw - Left', 'Case Screw - Right', 'Case Screw - Top'], turn: 25, aside: [0.40, 0, -0.12] },
     build: true,
+    // Native only: on the website it can be built and looked at, but its power button says the desktop app runs it.
+    web: false,
   },
   {
     // Intel Intellec 8 (Mod 80, 1974), modelled in metres (models/computers/intel-intellec-8/), with a Teletype

@@ -43,8 +43,10 @@ export function platformBadges(m: Machine): HTMLElement | null {
 
 /** Tell the user a native-only machine cannot be switched on in the browser. */
 export function showNativeOnly(m: Machine): Promise<void> {
+  const name = m.build ? 'custom PC' : m.name;
+  const here = m.build ? 'you can build one here, but not switch it on' : 'it is on display here';
   return showBiosNotice('Native app only',
-    `The ${m.name} is too demanding to emulate in a web browser. A native Computeum app is being developed that will let you use it. Until then, it is on display here.`);
+    `The ${name} is too demanding to emulate in a web browser. A native Computeum app is being developed that will let you use it. Until then, ${here}.`);
 }
 
 /** The power button options for a native-only machine on the website: every press is refused and says why. */

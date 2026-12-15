@@ -1444,8 +1444,8 @@ function activate(stage: Stage) {
     return;
   }
   // A native-only machine on the website (the PS2, the iPhone 4; src/platform.ts): its power button only says the
-  // desktop app runs it.
-  if (!runsHere(machine) && machine.powerParts.length) {
+  // desktop app runs it. (The custom PC keeps its own wiring below, with the same refusing button.)
+  if (!runsHere(machine) && !machine.build && machine.powerParts.length) {
     const power = stage.power = initPower(model, machine.powerParts, camera, canvas, () => {}, nativeOnlyPower(machine));
     Object.assign(imac, { machine, rig: undefined, drive, power, deskMouse: undefined, deskKeyboard: undefined, vm: undefined, capture: undefined });
     return;
@@ -1557,7 +1557,7 @@ function activate(stage: Stage) {
       (down, button) => { const i = stage.modelMouse?.buttons.findIndex((b) => b.button === button) ?? -1; if (i >= 0) stage.deskMouse?.hold(i, down); });
     Object.assign(imac, { vm, capture });
   };
-  const power = stage.power = initPower(model, machine.powerParts, camera, canvas, onPower, machine.power, () => {
+  const power = stage.power = initPower(model, machine.powerParts, camera, canvas, onPower, runsHere(machine) ? machine.power : nativeOnlyPower(machine), () => {
     // The switch was flicked down while running: pull the plug. No shutdown, the machine just stops.
     stage.capture?.dispose();
     stage.vm?.stop();
