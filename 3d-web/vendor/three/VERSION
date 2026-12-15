@@ -1,1 +1,14 @@
 three 0.170.0 (copied from the npm package; update by hand)
+
+Local patch in build/three.module.js (search "Computeum patch"), redo after an update:
+- WebGLRenderer.transmissionResolutionScale: transmission pass buffer size vs canvas (later three.js has it too).
+- WebGLRenderer.transmissionSamples: MSAA samples of that buffer (stock: 4). main.ts sets 0.
+- With transmissionSamples 0 the double-sided back-face step of the transmission pass is skipped (it would be a feedback loop).
+- WebGLRenderer.transmissionScissor / transmissionScissorPad: the transmission pass draws the opaque objects only
+  into a padded screen rectangle per transmissive object (overlaps merged), each with just the objects that overlap
+  it (main.ts turns it on).
+- UniformsLib.lights.tvLightMap + WebGLRenderer.tvLightMap: a texture every lit material gets as `uniform sampler2D tvLightMap`
+  (src/tv-light.ts patches the shader chunks to read it; null otherwise).
+- examples/jsm/lights/RectAreaLightUniformsLib.js + RectAreaLightTexturesLib.js: copied from three 0.187 (data tables only).
+
+- WebGLRenderer.transmissionClearLevel (0..1, default 1): brightness of the white the transmission buffer is cleared to where nothing is drawn (upstream: always white). Dim it in dark rooms, or blurred/refracted samples of the empty area glow.

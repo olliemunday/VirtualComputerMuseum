@@ -17,7 +17,7 @@ const tmp = mkdtempSync(join(tmpdir(), 'pc-config-'));
 const out = join(tmp, 'pc-build.mjs');
 const src = join(WEB, 'src/pc-build');
 const entry = join(tmp, 'entry.ts');
-writeFileSync(entry, ['config', 'compat', 'presets', 'types'].map((f) => `export * from ${JSON.stringify(join(src, f))};`).join('\n'));
+writeFileSync(entry, ['config', 'compat', 'presets', 'types', 'media-slots'].map((f) => `export * from ${JSON.stringify(join(src, f))};`).join('\n'));
 execFileSync('esbuild', [entry, '--bundle', '--format=esm', '--platform=node', `--outfile=${out}`, '--log-level=warning'], { stdio: 'inherit' });
 const m = await import(pathToFileURL(out).href);
 rmSync(tmp, { recursive: true, force: true });
@@ -26,8 +26,6 @@ rmSync(tmp, { recursive: true, force: true });
 const GOLDEN = {
   'pc-pvi486-win95': ['emulators/pc/vm/web/pvi486/86box.cfg', '3d-web/vms/pc-pvi486-win95/files/86box.cfg'],
   'pc-p166-win95': ['emulators/pc/vm/web/86box.cfg', '3d-web/vms/pc-p166-win95/files/86box.cfg'],
-  'pc-ibm5150-basic': ['emulators/pc/vm/web/ibmpc5150/86box.cfg', '3d-web/vms/pc-ibm5150-basic/files/86box.cfg'],
-  'pc-deskpro386': ['emulators/pc/vm/web/deskpro386/86box.cfg', '3d-web/vms/pc-deskpro386/files/86box.cfg'],
 };
 const ALLOWED = /^(hdd_01_fn|fdd_0\d_fn)$/;
 
@@ -98,21 +96,43 @@ for (const [id, files] of Object.entries(GOLDEN)) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} pvi486 with own disk + boot floppy: ${[...errs, ...allowed].join('; ')}`);
 }
 
+// A library disk image's geometry replaces the HDD part's CHS in hdd_01_parameters.
+{
+  const got = parse(m.buildConfig(m.PRESETS['pc-pvi486-win95'], { hddGeometry: { cylinders: 100, heads: 16, sectors: 63 } }));
+  const params = [...got.values()].map((s) => s.get('hdd_01_parameters')).find(Boolean);
+  const ok = params === '63, 16, 100, 0, ide';
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} library disk geometry overrides the part's: ${params}`);
+}
+
+// Every preset, golden or not, must pass validateBuild() and buildConfig() must produce a config for it.
+for (const [id, build] of Object.entries(m.PRESETS)) {
+  if (GOLDEN[id]) continue;
+  const v = m.validateBuild(build);
+  let cfgOk = true;
+  try { m.buildConfig(build, { hddFile: 'disks/win95.img' }); } catch (e) { cfgOk = false; v.reasons.push(String(e)); }
+  const ok = v.ok && cfgOk;
+  if (!ok) failed++;
+  console.log(`${ok ? 'ok  ' : 'FAIL'} preset ${id}${ok ? '' : `: ${v.reasons.join('; ')}`}`);
+  v.notes.forEach((n) => console.log(`       note: ${n}`));
+}
 // A few compat cases that must be refused.
 const base = m.PRESETS['pc-pvi486-win95'];
 const expectBad = [
   ['TX97-XE in the Baby AT case', m.checkPart(base, 'board', 'asus-tx97xe')],
   ['486 DX-50 on the PVI-486 (50 MHz bus)', m.checkPart(base, 'cpu', 'i486-dx-50')],
   ['Pentium 166 on the PVI-486', m.checkPart(base, 'cpu', 'pentium-166')],
-  ['SB16 in the IBM 5150 (8-bit slots)', m.checkPart(m.PRESETS['pc-ibm5150-basic'], 'sound', 'sb16')],
-  ['hard disk on the Deskpro 386 (no IDE)', m.checkPart(m.PRESETS['pc-deskpro386'], 'hdd', 'ide-420mb')],
   ['one 8 MB SIMM on the MS-5119 (bank of 2)', m.validateBuild({ ...m.PRESETS['pc-p166-win95'], ram: ['simm72-8mb', null, null, null] })],
+  ['AGP ViRGE on the Acer V62X (440FX, no AGP)', m.checkPart(m.PRESETS['pc-v62x-pentium2'], 'gpu', 'virge-gx2-agp')],
+  ['AGP ViRGE on the Acer V12P (ISA/PCI board)', m.checkPart(m.PRESETS['pc-v12p-pentium'], 'gpu', 'virge-gx2-agp')],
 ];
 const expectGood = [
   ['486 DX2-66 on the PVI-486', m.checkPart(base, 'cpu', 'i486-dx2-66')],
   ['S3 Trio64V+ PCI on the PVI-486', m.checkPart(base, 'gpu', 's3-trio64vp-stealth64v-pci')],
   ['1.2 GB disk on the PVI-486 (LBA)', m.checkPart(base, 'hdd', 'ide-1.2gb')],
   ['8 MB SIMM in RAM slot 1 of the PVI-486', m.checkPart(base, 'ram', 'simm72-8mb', 0)],
+  ['AGP ViRGE on the ASUS CUBX', m.checkPart(m.PRESETS['pc-cubx-celeron'], 'gpu', 'virge-gx2-agp')],
+  ['PCI S3 card on the ASUS CUBX', m.checkPart(m.PRESETS['pc-cubx-celeron'], 'gpu', 's3-trio64vp-stealth64v-pci')],
 ];
 console.log('\ncompat:');
 for (const [name, r] of expectBad) {
@@ -120,6 +140,24 @@ for (const [name, r] of expectBad) {
 }
 for (const [name, r] of expectGood) {
   if (!r.ok) { failed++; console.log(`FAIL should be allowed: ${name}: ${r.reasons.join('; ')}`); } else console.log(`ok   allowed: ${name}`);
+}
+
+// Media slots of a build (pc-build/media-slots.ts): one per fitted floppy drive, 3.5" or 5.25" by the part, hot;
+// the CD-ROM hot too (a disc goes in when the tray closes on it).
+console.log('\nmedia slots:');
+{
+  const checks = [];
+  const mpf = m.PRESETS['pc-pvi486-win95'];
+  const s1 = m.buildSlots(mpf);
+  checks.push(['MPF920 in A: -> fd0 3.5" hot, drive 0', s1[0]?.id === 'fd0' && s1[0].accepts.join() === 'floppy-3.5' && s1[0].drive === 0 && s1[0].hot && s1[0].label === 'Drive A:']);
+  checks.push(['no B: drive -> no fd1', !s1.some((s) => s.id === 'fd1')]);
+  checks.push(['CD-ROM -> cd0, hot', mpf.cdrom ? s1.some((s) => s.id === 'cd0' && s.hot && s.accepts.join() === 'cd') : !s1.some((s) => s.id === 'cd0')]);
+  const two = { ...mpf, fdd: [null, 'fdd35-1.44-mpf920'], cdrom: null };
+  const s2 = m.buildSlots(two);
+  checks.push(['drive in B: only -> fd1, drive 1, "Drive B:"; no CD', s2.length === 1 && s2[0].id === 'fd1' && s2[0].drive === 1 && s2[0].label === 'Drive B:']);
+  checks.push(['unknown part -> no slot', m.buildSlots({ ...mpf, fdd: ['nope', null], cdrom: null }).length === 0]);
+  checks.push(['every PC shares the VM id pc-parts', m.buildSlotsDef(mpf, 'X').id === m.PC_VM_ID && m.PC_VM_ID === 'pc-parts']);
+  for (const [name, ok] of checks) { if (!ok) failed++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}`); }
 }
 
 console.log(failed ? `\n${failed} failure(s)` : '\nall passed');

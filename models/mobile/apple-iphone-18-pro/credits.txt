@@ -1,0 +1,4 @@
+Apple iPhone 18 Pro Max (Burgundy) model: credits and licences
+Trademarks: Apple and iPhone are trademarks of Apple Inc. This is an unaffiliated educational/museum display; it is not endorsed by or connected to Apple Inc.
+File: apple_iphone_18_pro_max_burgundy.glb (glTF generator "Binkies MDM 3.3 conversion"), copied unchanged to 3d-web/public/apple-iphone-18-pro.glb.
+Author and licence: not recorded when the file was added. Fill in the source before this is published.

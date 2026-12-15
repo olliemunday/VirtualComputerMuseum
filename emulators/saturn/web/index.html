@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ymir Saturn</title>
+<style>
+  :root { color-scheme: dark; --bg: #121214; --panel: #1d1d21; --text: #e6e6e6; --dim: #9a9aa2; --accent: #4f8cff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  h1 { font-size: 18px; margin: 0; }
+  .panel { background: var(--panel); border-radius: 8px; padding: 12px; display: grid; gap: 8px; }
+  label { display: grid; gap: 4px; color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 8px 16px; font: inherit; cursor: pointer; }
+  button.secondary { background: #3a3a42; }
+  button:disabled { opacity: .5; cursor: default; }
+  #screen { width: 100%; aspect-ratio: 4 / 3; background: #000; image-rendering: pixelated; border-radius: 6px; display: block; }
+  #status { color: var(--dim); font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; max-height: 9em; overflow: auto; }
+  .keys { color: var(--dim); font-size: 12px; }
+  kbd { background: #2c2c33; border-radius: 3px; padding: 0 4px; font-family: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ymir Sega Saturn (wasm)</h1>
+  <div class="panel">
+    <div class="row">
+      <label>Saturn BIOS (IPL ROM, 512 KiB)
+        <input id="bios" type="file" accept=".bin,.rom">
+      </label>
+      <label>Disc image (pick all its files: .cue + .bin, .chd, .iso, .mds + .mdf, .ccd + .img)
+        <input id="disc" type="file" multiple>
+      </label>
+    </div>
+    <div class="row">
+      <button id="start">Start</button>
+      <button id="reset" class="secondary" disabled>Reset</button>
+      <span id="speed" class="keys"></span>
+    </div>
+    <div class="keys">Pad 1: arrows, <kbd>Enter</kbd> Start, <kbd>Z</kbd> <kbd>X</kbd> <kbd>C</kbd> = A B C,
+      <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> = X Y Z, <kbd>Q</kbd> <kbd>W</kbd> = L R. A gamepad works too.
+      No disc: the BIOS menu. No BIOS: nothing to show (Ymir needs a real Saturn BIOS).</div>
+  </div>
+  <canvas id="screen" width="320" height="224"></canvas>
+  <div id="status" class="panel"></div>
+</main>
+<script type="module" src="main.js"></script>
+</body>
+</html>

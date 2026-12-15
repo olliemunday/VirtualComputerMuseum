@@ -1,0 +1,40 @@
+Atari 1040STF reference credits (Rounds 1-2). Photos from Wikimedia Commons, downloaded with 2400px max width via API thumbnails (originals larger).
+
+images/atari1040_Atari_1040STf.jpg           Bill Bertram 2006, CC BY-SA 2.5
+images/atari1040_Atari_1040ST.jpg            Maksym Kozlenko, CC BY-SA 4.0
+images/atari1040_Atari_1040ST_2103095504.jpg vonguard, CC BY-SA 2.0
+images/atari1040_Atari_1040ST-IMG_4860/4861/4862.JPG   Rama, CC BY-SA 2.0 fr
+images/atari1040_TSD-Atari_1040ST.jpg        Kolossos, CC BY-SA 3.0
+images/atari1040_Atari_1040_STFM.jpg         Ajne01, CC BY-SA 4.0
+images/atari1040_Atari_1040STFM_52657232968.jpg   Mats Peterson / Tekniska museet, CC BY 2.0
+images/atari1040_Atari_1040STF_-_Retrosystems_2010.jpg  Soupmeister, CC BY-SA 2.0
+images/atari1040_Atari_1040_STF_+_SM_124.JPG Gerbil, CC BY 3.0
+images/atari1040_Atari_1040_ST_F_with_monochrome_screen.jpg  Felix Winkelnkemper, CC BY-SA 4.0
+images/atari1040_Atari_1040ST_2319875816/2319888878/2319890344.jpg  Marcin Wichary, CC BY 2.0
+images/atari1040_Atari_1040STFM_and_SM124_monitor_-_Technische_Sammlungen_Dresden_Rechentechnik_073.jpg  Ronny Ueckermann, CC BY-SA 4.0
+images/atari1040_Atari_ST_case_badge_closeup.jpg   Blake Patterson, CC BY 2.0 (520ST badge)
+images/atari1040_Rear_ports_of_original_Atari_520ST.jpg  Blake Patterson, CC BY 2.0 (520ST)
+AtariFuji.svg            CC0 (Commons, 2021; trademark Atari remains with owners)
+Atari_ST_logo-01.svg, -05.svg   Public domain per Commons (trademark still applies)
+atarimuseum_1040stf.pdf  Dutch Atari (Benelux) 1040STf brochure 2/88, (c) Atari; reference only, not for redistribution
+Text/dimension facts cited from web pages (see sources.md); no page content copied.
+
+Round 2 additions
+images/atari1040_Atari_1040_ST_1986_TSD.jpg   Dr. Bernd Gross (TSD Dresden), CC BY-SA 4.0
+images/atari1040_Atari_1040_ST_FM_with_a_monochrome_monitor.jpg   Felix Winkelnkemper, CC BY-SA 4.0 (1920px)
+images/atari1040_Hof_HOF7628.jpg   PantheraLeo1359531, CC BY 4.0 (top-down 1040ST keyboard, 1920px, converted PNG->JPG)
+images/atari1040_Theo_Janson_Atari.jpeg   Hari Seldon, CC BY-SA 3.0
+images/tcd1040stfm_*.jpg   Photos of Atari 1040STFM S/N A133C-4005876, Trinity College Dublin School of Computer Science & Statistics museum catalogue TCD-SCSS-T.20241031.002 (2024). Licence not stated in the PDF: REFERENCE ONLY, do not redistribute; images extracted from the PDF (fig 2 front, 3 left, 4 right/floppy, 5 left ports, 6 rear, 7-8 rear port closeups, 9 bottom, 10 joystick bay, 11 label)
+atari_520st_1040st_service_manual_C026118-002_revB_1987.pdf   Atari Corp service manual via archive.org (Mauritron copy); copyright Atari/owners, REFERENCE ONLY
+extracted/sm_case_*.png   page renders of the service manual, Section 1 case design (same restriction)
+Dimension facts: Museon-Omniversum record (Europeana), Tekniska museet record (CC BY 4.0), Rheinland museum-digital: facts only, no content copied.
+
+Condense round
+- Removed from disk after text/page extraction: Atari service manual PDF and Dutch brochure PDF (facts only; renders of SM p6-p9 and brochure p1-p2 kept as images/sm_fig1.*.png and images/brochure_*.jpg, (c) Atari, reference only).
+- Removed duplicates (Wichary x3, Kolossos TSD, Soupmeister Retrosystems, TSD Dresden 1986, Winkelnkemper FM mono, Hari Seldon): credits above no longer apply to files on disk.
+- tcd1040stfm_*.jpg and images/tcd_fig2_rectified_475x290.png: Trinity College Dublin SCSS museum catalogue photos, licence not stated. MEASURE/LAYOUT REFERENCE ONLY, never a texture source; no pixels in any shipped asset.
+- All textures and logos are drawn fresh. Atari name, Fuji logo and 1040ST lettering are Atari trademarks; credit in the museum credits page.
+
+Finish stage (textures)
+- textures/st1040_{case,keys,details}_{basecolor,normal,orm}.png are baked from procedural materials and drawn decal sheets (textures/src/st1040_*.png). The sheets are rendered from vector text (macOS Arial / Arial Bold as Helvetica stand-ins) and polygons drawn in scripts/build.py; the Fuji and ATARI wordmark come from reference/AtariFuji.svg (CC0) and reference/Atari_ST_logo-01.svg (PD). No photo pixels from Commons, TCD or the service manual are used anywhere.
+- Rating label text ("ATARI 1040STF", ratings, warning wording, Sunnyvale address) is retyped as factual product marking; Atari marks remain trademarks of their owners.

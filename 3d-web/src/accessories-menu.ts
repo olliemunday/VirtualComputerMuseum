@@ -1,9 +1,12 @@
-// The Accessories button in the bottom capsule (beside the machine button) and its menu: a tile per accessory
-// (accessories.ts), checked while it is on the table. Picking a tile puts it in the user's hand to put down on the
-// table, or takes it away again; below the tiles, each one on the table has its own actions (Pack away) and Remove.
+// The Objects button in the bottom capsule (beside the machine button): it opens the library, whose Objects view has a
+// tile per package. Its "+" puts a new copy in the user's hand to put down on the table (any number of copies, each
+// with its own disks and state). Pack away and Remove live on the object itself (right-click it).
 // The menu is the capsule's own popover (switcher.ts openMenu), so it looks, closes and takes the keyboard focus as the machine grid does.
 import type { Switcher } from './switcher';
-import { ACCESSORIES, accessoryIcon, type Accessories } from './accessories';
+import type { Accessories } from './accessories';
+import { initMediaDebug, openMediaPanel, setObjectsView } from './media/panel';
+import type { Packages } from './package/registry';
+import { packagesView } from './package/panel';
 
 const CSS = `
 html[data-theme=dark] .ms-btn:hover, html[data-theme=dark] .ms-btn[aria-expanded="true"] { background: rgba(255,255,255,.1); }
@@ -17,12 +20,15 @@ html[data-theme=dark] .ms-btn:hover, html[data-theme=dark] .ms-btn[aria-expanded
 .ms-acc-empty { margin: 2px 4px 6px; font-size: 12px; color: #6e6e73; }
 html[data-theme=dark] .ms-acc-empty { color: #98989f; }
 @media (prefers-reduced-motion: reduce) { .ms-btn { transition: none !important; } }
+.ms-media { display: block; margin: 8px auto 0; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 600; color: #0a64d8; background: none; }
+.ms-media:hover { background: rgba(10,132,255,.1); }
+html[data-theme=dark] .ms-media { color: #5eb0ff; }
 `;
 
 /** A parcel: the Accessories button's icon (as the home button's, 16 grid). */
 const ICON = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 1.8l5.6 2.8v6.8L8 14.2l-5.6-2.8V4.6z"/><path d="M2.4 4.6L8 7.4l5.6-2.8M8 7.4v6.8M5.2 3.2l5.6 2.8"/></svg>';
 
-export function initAccessoriesMenu(switcher: Switcher, accessories: Accessories): void {
+export function initAccessoriesMenu(switcher: Switcher, accessories: Accessories, packages?: Packages, parseGlb?: (bytes: ArrayBuffer) => Promise<import('three').Object3D>): void {
   const style = document.createElement('style');
   style.textContent = CSS;
   document.head.appendChild(style);
@@ -30,10 +36,8 @@ export function initAccessoriesMenu(switcher: Switcher, accessories: Accessories
   const button = document.createElement('button');
   button.className = 'ms-btn ms-acc';
   button.type = 'button';
-  button.title = 'Accessories';
-  button.setAttribute('aria-label', 'Accessories');
-  button.setAttribute('aria-haspopup', 'menu');
-  button.setAttribute('aria-expanded', 'false');
+  button.title = 'Library';
+  button.setAttribute('aria-label', 'Library');
   button.innerHTML = `${ICON}<span class="ms-acc-badge" hidden></span>`;
   switcher.addButton(button);
   const badge = button.querySelector('.ms-acc-badge') as HTMLSpanElement;
@@ -47,48 +51,15 @@ export function initAccessoriesMenu(switcher: Switcher, accessories: Accessories
     return e;
   };
 
-  function content(): HTMLElement[] {
-    const out: HTMLElement[] = [el('div', 'ms-fam', 'Accessories')];
-    if (!accessories.ready) out.push(el('p', 'ms-acc-empty', 'Choose a machine first.'));
-    const grid = el('div', 'ms-grid');
-    for (const a of ACCESSORIES) {
-      const on = accessories.has(a.id);
-      const b = el('button', 'ms-tile');
-      b.type = 'button';
-      b.setAttribute('role', 'menuitemcheckbox');
-      b.setAttribute('aria-checked', String(on));
-      b.title = on ? `Take ${a.name} off the table` : `Put ${a.name} on the table`;
-      b.innerHTML = `<span class="ico">${accessoryIcon(a, 30)}</span><b></b><small></small>`;
-      b.querySelector('b')!.textContent = a.name;
-      b.querySelector('small')!.textContent = on ? 'On the table' : a.description;
-      b.disabled = !accessories.ready;
-      b.addEventListener('click', () => {
-        switcher.closeMenu();
-        if (accessories.has(a.id)) accessories.remove(a.id);
-        else void accessories.spawn(a.id, { hand: true });   // in the user's hand, to put down where they click
-      });
-      grid.appendChild(b);
-    }
-    out.push(grid);
-    const actions: HTMLButtonElement[] = [];
-    const action = (label: string, run: () => void) => {
-      const b = el('button', 'ms-action', label);
-      b.type = 'button';
-      b.setAttribute('role', 'menuitem');
-      b.addEventListener('click', () => { switcher.closeMenu(); run(); });
-      actions.push(b);
-    };
-    for (const { def, instance } of accessories.list) {
-      for (const act of instance.actions()) action(act.label, act.run);
-      action(`Remove ${def.name}`, () => accessories.remove(def.id));
-    }
-    if (accessories.list.length > 1) action('Clear accessories', () => accessories.clear());
-    if (actions.length) out.push(el('div', 'ms-sep'), ...actions);
-    return out;
+  if (packages) {
+    setObjectsView(() => packagesView(packages, (id) => {
+      document.querySelector<HTMLElement>('.mp-card .yes')?.click();   // Done: close the library
+      // Each pick puts a new copy in the hand (its own disks and state); say why when it cannot.
+      if (!accessories.ready) { accessories.notice('Choose a machine first: objects go on its table.'); return; }
+      void accessories.spawn(`pkg:${id}`, { hand: true }).then((ok) => { if (!ok) accessories.notice('Could not add that object (see the console).', 5000); });
+    }, parseGlb));
   }
+  initMediaDebug();
 
-  button.addEventListener('click', () => {
-    if (switcher.menuOwner === button) { switcher.closeMenu(); return; }
-    switcher.openMenu(button, content());
-  });
+  button.addEventListener('click', () => { switcher.closeMenu(); void openMediaPanel(); });
 }

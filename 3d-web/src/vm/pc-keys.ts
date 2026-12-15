@@ -24,3 +24,12 @@ export const PC_KEY_CODES: Record<string, number> = {
 // Arculator (the A3010) takes the PC codes plus three keys a PC has no place for, sent by the A3010 model's own
 // keys (machines.ts A3010_KEY_NAMES). Not PC scan codes: emulators/acorn/vm/src/arculator_web.c sdl_code() maps them.
 export const ARCULATOR_KEY_CODES: Record<string, number> = { ...PC_KEY_CODES, IntlYen: 0x7d, NumpadHash: 0x7e, Pause: 0x145 };
+
+// The Apple //e (apple2) takes the PC codes plus the Apple II keyboard's ':' key (desk-keyboard.ts APPLE_II_KEY_NAMES),
+// IntlRo: its set-1 code 0x73, which emulators/apple2/vm/src/keys.rs types as ':' (shifted '*').
+export const APPLE2_KEY_CODES: Record<string, number> = { ...PC_KEY_CODES, IntlRo: 0x73 };
+
+// The TRS-80 Model I (trs80) takes the PC codes plus the model keyboard's own keys (desk-keyboard.ts TRS80_KEY_NAMES): its
+// ':' and '@' keys (IntlRo 0x73, IntlYen 0x7d: no PC key of that position types them unshifted) and BREAK (Pause; Escape
+// would leave the keyboard capture, so F12 types it too: emulators/trs80/vm/src/trs80-worker-entry.js).
+export const TRS80_KEY_CODES: Record<string, number> = { ...PC_KEY_CODES, IntlRo: 0x73, IntlYen: 0x7d, Pause: 0x145 };

@@ -8,6 +8,7 @@
 //  - a later hit also makes old cracks that ended in the open run on further.
 // `clear()` mends it.
 import * as THREE from 'three';
+import { isPart } from './phone-damage';
 
 const TEX_W = 1024;
 
@@ -23,7 +24,8 @@ type Seg = { x1: number; y1: number; x2: number; y2: number };
 /** The end of a crack that stopped in the open (not at an edge or another crack): a later hit can make it run on. */
 type Tip = { x: number; y: number; a: number; w: number };
 
-export function initPhoneCracks(model: THREE.Object3D, screen: THREE.Mesh, restWorldInverse: THREE.Matrix4): PhoneCracks {
+/** `glass`: the glTF node of the front glass's black border; `corner`: the glass's corner radius (m). */
+export function initPhoneCracks(model: THREE.Object3D, screen: THREE.Mesh, restWorldInverse: THREE.Matrix4, look: { glass: string; corner: number } = { glass: 'Object_5', corner: 0.0075 }): PhoneCracks {
   // The film's frame is the model's rest-world frame (the phone stands upright facing +z), so it is placed from
   // world bounding boxes at rest. It covers the whole front glass: the display and the glass's black border
   // round it (Object_5), up to the chrome bezel (which does not crack), with the glass's rounded corners.
@@ -32,7 +34,7 @@ export function initPhoneCracks(model: THREE.Object3D, screen: THREE.Mesh, restW
   // (Only Object_5's flat front face: the part runs on under the chrome.)
   model.traverse((o) => {
     const m = o as THREE.Mesh;
-    if (!m.isMesh || ((m.userData?.name as string | undefined) ?? m.name) !== 'Object_5') return;
+    if (!m.isMesh || !isPart(m, look.glass)) return;
     const pos = m.geometry.getAttribute('position'), p = new THREE.Vector3();
     let front = -Infinity;
     for (let i = 0; i < pos.count; i++) front = Math.max(front, p.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld).z);
@@ -43,7 +45,7 @@ export function initPhoneCracks(model: THREE.Object3D, screen: THREE.Mesh, restW
   });
   const size = box.getSize(new THREE.Vector3()), centre = box.getCenter(new THREE.Vector3());
   const w = size.x, h = size.y;
-  const cornerRadius = 0.0075;   // m: the front glass's corners
+  const cornerRadius = look.corner;   // m: the front glass's corners
 
   const canvas = document.createElement('canvas');
   canvas.width = TEX_W; canvas.height = Math.round(TEX_W * h / w);

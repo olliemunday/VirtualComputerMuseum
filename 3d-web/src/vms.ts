@@ -13,6 +13,14 @@ import viceWasm from './vm/emulators/vice.wasm';
 import xpetWasm from './vm/emulators/xpet.wasm';
 import arculatorWasm from './vm/emulators/arculator.wasm';
 import apple2Wasm from './vm/emulators/apple2.wasm';
+import altoWasm from './vm/emulators/alto.wasm';
+import bbcWasm from './vm/emulators/bbc.wasm';
+import trs80Wasm from './vm/emulators/trs80.wasm';
+import sgiWasm from './vm/emulators/sgi.wasm';
+import nesWasm from './vm/emulators/nes.wasm';
+import snesWasm from './vm/emulators/snes.wasm';
+import genesisWasm from './vm/emulators/genesis.wasm';
+import type { SlotSpec } from './media/types';
 
 /**
  * A disk the emulator sees as /disks/<name> (86Box) or opens by name. One of:
@@ -23,7 +31,8 @@ import apple2Wasm from './vm/emulators/apple2.wasm';
  */
 export type VmDisk = { name: string; storageKey?: string } & (
   | { manifest: string; chunks: string }
-  | { blank: { cylinders: number; heads: number; sectors: number } }
+  /** `native`: in the desktop app, kept as a raw file under the data folder's disks/ (src/vm/native-disk.ts); elsewhere the blank disk's browser overlay. */
+  | { blank: { cylinders: number; heads: number; sectors: number }; native?: string }
   | { data: ArrayBuffer }
 );
 
@@ -38,7 +47,7 @@ export type VmDefinition = {
   savedFilesKey?: string;
   name: string;
   /** Key into the worker's emulator table (src/vm/worker.ts). */
-  emulator: 'dingusppc' | '86box' | 'flycast' | 'ppsspp' | 'previous' | 'snow' | 'swanstation' | 'vice' | 'xpet' | 'arculator' | 'apple2';
+  emulator: 'dingusppc' | '86box' | 'flycast' | 'ppsspp' | 'previous' | 'snow' | 'swanstation' | 'vice' | 'xpet' | 'arculator' | 'apple2' | 'alto' | 'bbc' | 'trs80' | 'sgi' | 'nes' | 'snes' | 'genesis';
   wasmUrl: string;
   /**
    * A threaded build's single-threaded twin (key into the worker's table, and its wasm), used when the page
@@ -60,7 +69,12 @@ export type VmDefinition = {
    * disk changes (src/vm/saved-files.ts); the packaged copy in `files` is used only when none is saved.
    */
   savedFiles?: string[];
+  /** Media library slots (docs/media-plan.md): what the media panel can put in this VM's drives. */
+  slots?: SlotSpec[];
 };
+
+/** DingusPPC's iMacs: the tray CD-ROM drive (media go in while running; worker-media.ts). */
+const IMAC_CD_SLOTS: SlotSpec[] = [{ id: 'cd0', accepts: ['cd'], drive: 0, label: 'CD-ROM', hot: true }];
 
 // The iMac G4 shown in the scene. DingusPPC has no iMac G4 board, so this is its iMac G3 machine
 // (G3 boot ROM, ATI Rage Pro) with a G4 (7400) CPU: 256 MB, Mac OS X 10.1.5, 1024x768 from the
@@ -85,6 +99,7 @@ export const IMAC_G4_OSX: VmDefinition = {
     // The iMac's built-in display has no sense lines; it is identified over DDC.
     '--mon_id', '7',
   ],
+  slots: IMAC_CD_SLOTS,
 };
 
 // iMac G3 (233 MHz, Bondi) running Mac OS 9.2.2, as in Infinite Mac's DingusPPC iMac G3: G3 (750) CPU,
@@ -109,6 +124,7 @@ export const IMAC_G3_OS9: VmDefinition = {
     '--rambank1_size', '128', '--machine', 'imacg3', '--gfxmem_size', '8', '--cpu', '750',
     '--mon_id', '7',
   ],
+  slots: IMAC_CD_SLOTS,
 };
 
 // A Pentium 166 PC running Windows 95 OSR2, in 86Box with its wasm JIT: MSI MS-5119 (i430FX, Award
@@ -203,27 +219,30 @@ export const PC_DESKPRO386: VmDefinition = {
   savedFiles: ['nvr/'],
 };
 
-// A Macintosh 128K (68000, 128 KB, 512x342 monochrome) running System 1.0 from a floppy, in Snow (the
-// prebuilt module from Infinite Mac). The floppy is the Disk Copy 4.2 image as it comes (header kept; Snow
-// reads it), served as a chunked disk so changes can be saved like the others. The mouse is relative
-// (--use-mouse-deltas), as the page sends deltas.
+// A Macintosh 128K (68000, 128 KB, 512x342 monochrome) in Snow (the prebuilt module from Infinite Mac). It starts
+// with its drive empty (the blinking question-mark disk): floppies go in from the media library, while it runs or
+// before power on (worker-media.ts, media/snow-floppy-swap.ts). Snow reads the whole image when it goes in and never
+// writes it back, so changes on a floppy last until the Mac ejects it. The mouse is relative (--use-mouse-deltas),
+// as the page sends deltas.
 export const MAC_128K_SYSTEM1: VmDefinition = {
   id: 'mac-128k-system1',
   name: 'Macintosh 128K (System 1.0)',
   emulator: 'snow',
   wasmUrl: snowWasm,
   files: { 'Mac-128K.rom': 'files/Mac-128K.rom' },
-  disks: [{ name: 'System 1.0.dsk', manifest: 'disk/manifest.json', chunks: 'disk/chunks' }],
-  args: ['--rom', 'Mac-128K.rom', '--gestalt-id', '1', '--ram-size', '131072', '--use-mouse-deltas', '--floppy', 'System 1.0.dsk'],
+  disks: [],
+  args: ['--rom', 'Mac-128K.rom', '--gestalt-id', '1', '--ram-size', '131072', '--use-mouse-deltas'],
+  slots: [{ id: 'fd0', accepts: ['floppy-3.5'], drive: 0, label: 'Floppy drive', hot: true }],
 };
 
 // A Sony PlayStation (SCPH-1001 class) in SwanStation (emulators/ps1/vm/): interpreter CPU, software GPU,
 // pad 1 on the keyboard (arrows = D-pad, Z/X/A/S = Cross/Circle/Square/Triangle, Enter = Start, Shift = Select,
-// Q/W/E/R = L1/R1/L2/R2). No BIOS and no disc: the core boots OpenBIOS, which shows a rotating cube.
-// A disc later: its .cue in `files` (e.g. 'game.cue': 'files/game.cue'), the .bin it names as a chunked disk
-// ({ name: 'game.bin', manifest: 'disk/manifest.json', chunks: 'disk/chunks' }, made with
-// emulators/mac/vm/rechunk.py as the PCs' are) and args ['game.cue']. The core reads the .bin through
-// workerApi.disks by its file name. A Sony BIOS would go in `files` as bios.bin (kept local).
+// Q/W/E/R = L1/R1/L2/R2). No BIOS: the core boots OpenBIOS, which shows a rotating cube with no disc.
+// Discs come from the media library (a .cue with its .bin tracks, .chd, .bin, .iso ...): dropped into the console under
+// its lid (machines.ts `slots`), or put in from the media panel, while it runs or before power on (media/psx-cd-swap.ts,
+// the core's libretro disk control in emulators/ps1/vm/src/swanstation_main.c). A disc in at power on boots; one put in
+// later into a console that has had no disc since power on resets it, so it boots too; a later one is a disc swap. The
+// core reads the image through workerApi.disks. A Sony BIOS would go in `files` as bios.bin (kept local).
 export const PS1_OPENBIOS: VmDefinition = {
   id: 'ps1-openbios',
   name: 'Sony PlayStation (OpenBIOS)',
@@ -232,6 +251,7 @@ export const PS1_OPENBIOS: VmDefinition = {
   files: {},
   disks: [],
   args: [],
+  slots: [{ id: 'cd0', accepts: ['cd'], drive: 0, label: 'CD drive', hot: true }],
 };
 
 // A Sony PSP (PSP-2000, 480x272 @ 59.94 Hz) in PPSSPP's libretro core (emulators/psp/vm/): the IR interpreter
@@ -309,7 +329,8 @@ export const DREAMCAST_SA2: VmDefinition = {
 // An Apple //e (Enhanced: 65C02, 128 KB with the extended 80-column card, 80 columns, NTSC colour) in AppleWin-rs
 // (emulators/apple2/vm/): its emulation crates built to plain wasm, with a small frontend (src/lib.rs) and the
 // worker module apple2.js. The ROMs are compiled into the wasm (AppleWin-rs ships them), so there are no files.
-// No Disk II yet: with nothing to boot the monitor starts Applesoft BASIC at the ] prompt. The PC keyboard types
+// A Disk II controller in slot 6 with two drives (the media slots below): with no disk in drive 1 it spins at power on
+// until a disk goes in, or RESET drops to Applesoft BASIC at the ] prompt, as a real //e does. The PC keyboard types
 // directly (Esc, Return, arrows, Backspace = DELETE; Alt/Cmd left = Open Apple, right = Closed Apple).
 export const APPLE_II: VmDefinition = {
   id: 'apple-ii',
@@ -319,8 +340,33 @@ export const APPLE_II: VmDefinition = {
   files: {},
   disks: [],
   args: [],
+  // The Disk II controller in slot 6 and its two drives (apple2.js reads a whole image in on insert).
+  slots: [
+    { id: 'fd0', accepts: ['floppy-5.25'], drive: 0, label: 'Drive 1', hot: true },
+    { id: 'fd1', accepts: ['floppy-5.25'], drive: 1, label: 'Drive 2', hot: true },
+  ],
 };
 
+// A Xerox Alto II (1K control store ROM, 128 KB, the 608 x 808 portrait display) in ContrAlto (external-sources/Contralto2,
+// C# on the .NET WebAssembly runtime, emulators/alto/vm/). `wasmUrl` is an empty placeholder: the runtime loads its own
+// files from /alto/_framework/ (public/alto/), see the worker module alto.js. The ROMs go into the runtime's in-memory
+// file system and the disk is the Bravo X 5.4 disk (disk0.dsk): the Alto Executive, then `Bravo` for the word processor.
+// Writes to the disk are not kept. Keys are PC scan codes (Backquote/ArrowLeft = the Alto's left-arrow key, ArrowDown = LF,
+// F1-F3 = the three blank keys, F5-F9 = the keyset); the mouse buttons are Alto left / middle / right.
+export const ALTO_BRAVOX: VmDefinition = {
+  id: 'alto-bravox',
+  name: 'Xerox Alto (Bravo X)',
+  emulator: 'alto',
+  wasmUrl: altoWasm,
+  files: {
+    ...Object.fromEntries('C0 C1 C2 C3 U52 U53 U54 U55 U60 U61 U62 U63 U64 U65 U70 U71 U72 U73 U74 U75'.split(' ').map((n) => [`ROM/AltoII/${n}`, `files/ROM/AltoII/${n}`])),
+    'ROM/ACSOURCE.NEW': 'files/ROM/ACSOURCE.NEW',
+    'ROM/ACSOURCE.OLD': 'files/ROM/ACSOURCE.OLD',
+    'disk0.dsk': 'files/disk0.dsk',
+  },
+  disks: [],
+  args: [],
+};
 // A Commodore 64 (PAL, 6510, 64 KB, VIC-II, SID) in VICE 3.10's x64sc (emulators/c64/vm/): the headless UI with
 // a web frontend (emulators/c64/vm/src/vice_web.c). No disks and no drive (the 1541 is off), so it powers up to
 // BASIC V2's READY prompt. The keyboard is mapped by position to the C64's (Esc = RUN/STOP, Tab/Ctrl = CTRL,
@@ -423,4 +469,166 @@ export const A3010_RISCOS311: VmDefinition = {
   disks: [],
   args: [],
   savedFiles: ['cmos/a3010.riscos3_new.cmos.bin'],
+};
+
+// A BBC Micro Model B (6502A at 2 MHz, 32 KB, MOS 1.20, BASIC II, Acorn DFS 1.2 on the 8271 disc controller, two drives, PAL
+// MODE 7 start-up) in jsbeeb (external-sources/jsbeeb, emulators/bbc/vm/): plain JavaScript run in the emulator worker, so
+// `wasmUrl` is an empty placeholder (as for the Alto) and bbc.js (emulators/bbc/vm/build-bbc-web.sh web) is the whole
+// emulator. The Acorn ROMs are the user's own and are not shipped: files/os.rom (MOS 1.20), files/BASIC.ROM (BASIC II) and
+// files/DFS-1.2.rom (DFS 1.2), 16 KB each, in vms/bbc-micro-model-b/files/ (gitignored). Without them the module reports
+// "BBC Micro ROMs not found: ..." and stays idle. Video is 896 x 600 RGBA (jsbeeb's RGB-monitor window of its 1024 x 625
+// picture), sound 48 kHz mono float32. Disc images (.ssd/.dsd/.hfe) go in `disks` (chunked, emulators/mac/vm/rechunk.py, or
+// a user's floppy from IndexedDB): the first two are drives 0 and 1 (or --disc0/--disc1 NAME); SHIFT held at BREAK boots
+// drive 0. Keys: F12 = BREAK, F10 = f0, F1..F9 = f1..f9, End = COPY, Home = SHIFT LOCK, Esc = ESCAPE, Backspace/Delete =
+// DELETE, Tab, Caps Lock; typed characters follow the BBC's own layout (Shift+2 gives "), by character as on a US PC keyboard.
+// `--keys pc`: host.ts sends 'bbc' the PC key codes (PC_KEY_CODES). Shown on machines.ts 'bbc-micro-model-b'.
+export const BBC_MICRO_MODEL_B: VmDefinition = {
+  id: 'bbc-micro-model-b',
+  name: 'BBC Micro Model B (BASIC II, DFS 1.2)',
+  emulator: 'bbc',
+  wasmUrl: bbcWasm,
+  files: {},
+  optionalFiles: {
+    'roms/os.rom': 'files/os.rom',
+    'roms/BASIC.ROM': 'files/BASIC.ROM',
+    'roms/b/DFS-1.2.rom': 'files/DFS-1.2.rom',
+  },
+  disks: [],
+  args: ['--model', 'B-DFS1.2', '--keys', 'pc'],
+};
+
+// A TRS-80 Model I (Z80 at 1.774 MHz, 48 KB, Level II BASIC, 64 x 16 text with 2 x 3 semigraphics, 500 baud cassette, Expansion
+// Interface floppy controller) in lkesteloot/trs80 (external-sources/trs80, emulators/trs80/vm/): TypeScript run in the
+// emulator worker, so `wasmUrl` is an empty placeholder (as for the BBC Micro) and trs80.js (emulators/trs80/vm/build-trs80-web.sh
+// web) is the whole emulator. Tandy's Level II ROM is the user's own and is not shipped (the bundle has none):
+// files/level2.rom, the 12288 byte Model I Level II image, in vms/trs-80/files/ (gitignored). Without it the module reports
+// "TRS-80 Level II ROM not found" and stays idle. Video is 384 x 192 RGBA (the 64 x 16 characters of 6 x 12 dots, drawn from the
+// CG chip's glyphs; the tube stretches it to 4:3), sound 48 kHz mono float32 (the cassette port's output).
+// Optional user files in vms/trs-80/ (404 is fine): files/tapes/tape.cas (raw 500 baud byte stream) or tape.wav, played when the
+// ROM turns the cassette relay on (type CLOAD, or SYSTEM and the program name); files/disks/drive0.{dsk,jv1,jv3,dmk} and drive1.*
+// (floppy images; a disk in drive 0 boots; writes last until power off). Keys are TRS80_KEY_CODES (src/vm/pc-keys.ts): PC keys type
+// by the character on them; Pause or F12 is BREAK, Home/Delete/\ CLEAR, Backspace the left arrow, Shift+6 (^) the up arrow.
+// `--cg original` (the stock character generator; the default is the lower case kit's), `--ram 4|16|32|48` (KB, default 48).
+export const TRS80_MODEL_I: VmDefinition = {
+  id: 'trs-80',
+  name: 'TRS-80 Model I (Level II BASIC)',
+  emulator: 'trs80',
+  wasmUrl: trs80Wasm,
+  files: {},
+  optionalFiles: {
+    'roms/level2.rom': 'files/level2.rom',
+    'tapes/tape.cas': 'files/tapes/tape.cas',
+    'tapes/tape.wav': 'files/tapes/tape.wav',
+    ...Object.fromEntries([0, 1].flatMap((drive) => ['dsk', 'jv1', 'jv3', 'dmk'].map((ext) => [`disks/drive${drive}.${ext}`, `files/disks/drive${drive}.${ext}`]))),
+  },
+  disks: [],
+  args: [],
+};
+
+// An SGI Indigo2 (IP22: R4400 (the PROM says 250 MHz), 256 MB, Newport XL graphics) running IRIX, in IRIS (external-sources/iris,
+// emulators/sgi/vm/): a Rust emulator built to wasm32-wasip1-threads, interpreter only (no JIT in wasm), one Worker per
+// emulated device on a shared memory (src/sgi.js in emulators/sgi/vm/ is the worker module and a small WASI runtime).
+// RISKY: how fast it runs in a browser is measured, not promised (see emulators/sgi/vm/README.md; about half the
+// native interpreter's speed, the PROM idles at about a quarter of real time). Nothing of SGI's is shipped. The user supplies, in vms/sgi-indigo2/ (gitignored):
+//   files/prom.bin   the Indigo2 (IP22) boot PROM, 512 KB (no PROM: the module reports "SGI PROM not found");
+//   disk/            an IRIX disk image, chunked (emulators/mac/vm/rechunk.py), attached as SCSI ID 1;
+//   files/nvram.bin, files/nveeprom.bin (optional) the NVRAM and the motherboard EEPROM of a machine that already boots
+//   (without them the PROM starts with an empty environment and stops at "Cannot load /sash": boot from its menu or setenv).
+// The framebuffer is 1280 x 1024 (5:4; the PROM sometimes reports 1282 x 1024), the 3D monitor screen is 4:3: the
+// image is stretched there (stage 5 of /new-computer decides whether to crop or letterbox). Keys are PC_KEY_CODES.
+// `--scsi ID=disk name`, `--cdrom ID=disk name` attach disks (the name is VmDisk.name); `--ram MB` (default 256).
+export const SGI_INDIGO2: VmDefinition = {
+  id: 'sgi-indigo2',
+  name: 'SGI Indigo2 (IRIX)',
+  emulator: 'sgi',
+  wasmUrl: sgiWasm,
+  files: {},
+  optionalFiles: {
+    'prom.bin': 'files/prom.bin',
+    'nvram.bin': 'files/nvram.bin',
+    'nveeprom.bin': 'files/nveeprom.bin',
+  },
+  disks: [{ name: 'IRIX HD', manifest: 'disk/manifest.json', chunks: 'disk/chunks' }],
+  args: ['--ram', '256', '--scsi', '1=IRIX HD'],
+  savedFiles: ['nvram.bin', 'nveeprom.bin'],
+};
+
+// A Nintendo Entertainment System (NTSC 2A03 at 1.79 MHz or PAL 2A07, 2C02 PPU, 256 x 240) in Nestopia UE's core
+// (external-sources/nestopia/source/core, commit 7b5c87d), built by emulators/nes/vm/build-nes-wasm.sh with its own
+// frontend (nes_web.cpp) in place of the SDL/GTK ones. The game is the user's own and is not shipped: any iNES (.nes)
+// or UNIF image as vms/nes/files/game.nes (gitignored). Without it the module reports an error naming that path and
+// stays idle. Nestopia's image database (files/NstDatabase.xml, copied there by the build script) is used when present:
+// it corrects the headers of known dumps and picks the region (NTSC / PAL) by itself. Video is 256 x 240 RGBA, sound
+// 48 kHz mono. Keys are PC_KEY_CODES, as the PlayStation's: pad 1 arrows, Z = B, X = A, Enter = Start, Shift or Backspace
+// = Select; pad 2 I J K L, U = B, O = A, ] = Start, [ = Select; the page's reset button is the console's reset.
+// Battery RAM (saves) is kept in the browser as battery.sav (savedFiles). `--ntsc` / `--pal` force the region,
+// `--overscan N` crops N lines top and bottom (8 for the picture a TV showed).
+export const NES_GAME: VmDefinition = {
+  id: 'nes',
+  name: 'Nintendo Entertainment System (Nestopia)',
+  emulator: 'nes',
+  wasmUrl: nesWasm,
+  files: {},
+  optionalFiles: {
+    'game.nes': 'files/game.nes',
+    'NstDatabase.xml': 'files/NstDatabase.xml',
+  },
+  disks: [],
+  args: ['--overscan', '8'],   // on the NES-001 machine's TV: the 224 lines a TV showed
+  savedFiles: ['battery.sav'],
+};
+
+// A Super Nintendo / Super Famicom (65816 at 3.58 MHz max, S-PPU 256 x 224, S-DSP 32 kHz stereo; DSP-1..4, SuperFX, SA-1, S-DD1,
+// SPC7110, Cx4 ... carts) in snes9x2010 (libretro core, external-sources/snes9x2010 commit 82904a9), built by
+// emulators/snes/vm/build-snes-wasm.sh with its own minimal libretro frontend (snes_web.c). The game is the user's own and
+// is not shipped: a .sfc / .smc (copier header is detected) as vms/snes/files/game.sfc (gitignored). Without it the module
+// reports an error naming that path and stays idle. Video is 256 x 224 RGBA by default (a TV's picture: 239-line games lose
+// 7 + 8 lines, hires and interlaced frames are averaged down); `--full` = 256 x 239, `--hires` = 512 x 448 (512 x 478 with
+// `--full`). Sound is 32 kHz stereo (the page resamples). Keys are PC_KEY_CODES: pad 1 arrows, Z = B, X = A, A = Y, S = X,
+// Q = L, W = R, Enter = Start, Shift or Backspace = Select; pad 2 I J K L, U = B, O = A, 8 = Y, 9 = X, 7 = L, 0 = R, ] =
+// Start, [ = Select; the page's reset button is the console's reset. Battery RAM (saves, and the cart's clock) is kept in
+// the browser as battery.sav (savedFiles). `--opt key=value` sets a core option (libretro/libretro_core_options.h), e.g.
+// `--opt snes9x_2010_region=pal`. Not on a machine yet: see emulators/snes/vm/README.md.
+export const SNES_GAME: VmDefinition = {
+  id: 'snes',
+  name: 'Super Nintendo (snes9x2010)',
+  emulator: 'snes',
+  wasmUrl: snesWasm,
+  files: {},
+  optionalFiles: {
+    'game.sfc': 'files/game.sfc',
+  },
+  disks: [],
+  args: [],
+  savedFiles: ['battery.sav'],
+};
+
+// A Sega Mega Drive / Genesis (68000 + Z80, YM2612 + PSG; also plays Master System, Game Gear and SG-1000 cartridges) in
+// Genesis Plus GX (libretro core, external-sources/genesis-plus-gx commit 51348f6), built by
+// emulators/genesis/vm/build-genesis-wasm.sh with its own minimal libretro frontend (genesis_web.c). Cartridges only: no
+// Sega CD. The game is the user's own and is not shipped: vms/genesis/files/game.md (.md / .bin / .gen / .smd, gitignored),
+// or game.sms / game.gg / game.sg: the core picks the console from the end of the file name. Without any of them the module
+// reports an error naming game.md and stays idle. Video is a fixed RGBA picture per console: 320 x 224 Mega Drive (320 x 240
+// on a PAL console or with `--full`; 256-wide games are stretched to 320), 256 x 192 Master System (256 x 224 with
+// `--full`), 160 x 144 Game Gear; for a 4:3 screen. Sound is 44.1 kHz stereo (the page resamples). Keys are PC_KEY_CODES:
+// pad 1 arrows, Z = A, X = B, C = C, A = X, S = Y, D = Z, Enter = Start, Shift or Backspace = Mode; pad 2 I J K L, U = A,
+// O = B, P = C, 8 = X, 9 = Y, 0 = Z, ] = Start, [ = Mode; on the 8-bit consoles X = button 1, C = button 2, Enter = Pause /
+// Start. The page's reset button is the console's reset. Cartridge SRAM / EEPROM is kept in the browser as battery.sav
+// (savedFiles). `--opt key=value` sets a core option (libretro/libretro_core_options.h), e.g.
+// `--opt genesis_plus_gx_ym2612=nuked`. Not on a machine yet: see emulators/genesis/vm/README.md.
+export const GENESIS_GAME: VmDefinition = {
+  id: 'genesis',
+  name: 'Sega Mega Drive (Genesis Plus GX)',
+  emulator: 'genesis',
+  wasmUrl: genesisWasm,
+  files: {},
+  optionalFiles: {
+    'game.md': 'files/game.md',
+    'game.sms': 'files/game.sms',
+    'game.gg': 'files/game.gg',
+    'game.sg': 'files/game.sg',
+  },
+  disks: [],
+  args: [],
+  savedFiles: ['battery.sav'],
 };

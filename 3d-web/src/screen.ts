@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { drawOsdText } from './osd-font';
+import { wake } from './render-wake';
 import { crtMapFragmentGlsl, crtUniforms, crtUniformsGlsl, setCrtUniforms, type CrtOptions, type CrtUniforms } from './crt';
 
 // data must be backed by a regular ArrayBuffer (copy out of a SharedArrayBuffer heap first).
@@ -14,6 +16,8 @@ let uploadedVersion = -1; // texture version last sent to the GPU in full
 let crt: CrtUniforms | null = null;
 let crtOpts: CrtOptions | undefined;
 let warmStart = -1;   // performance.now() when the picture came on, for the CRT warm-up
+let offAt = -1;       // performance.now() when the picture last went off: a tube switched back on soon is still warm
+let collapseStart = -1;   // performance.now() when the switch-off collapse began (powerOffScreen), -1 when none
 let nearest = false;   // magnify with NearestFilter: crisp 1-bit pixels
 
 /** Per-machine screen options. */
@@ -37,6 +41,12 @@ export type ScreenOptions = {
    */
   backlight?: { lift: number; tint: [number, number, number]; /** Soft bleed of bright areas into the dark around them (0..1). */ halo?: number; /** The picture's size in pixels, for the bleed's reach. */ size?: [number, number] };
   /**
+   * A flat panel with a fixed grid of pixels (a desktop TFT): its scaler stretches whatever mode arrives to
+   * `pixels` (columns, rows), each panel pixel shows one colour, split into R, G, B vertical stripes with a dark
+   * matrix between them. `black` is the light a lit panel leaks at black (CCFL backlight, linear; default 0).
+   */
+  panel?: { pixels: [number, number]; black?: number };
+  /**
    * The screen is not a mesh of its own but the part of the screen mesh that has this material: GLTFLoader loads a
    * mesh with several materials as a group with one child mesh per material, and the picture goes on that child.
    */
@@ -45,7 +55,9 @@ export type ScreenOptions = {
 
 const backlightLevel = { value: 0 };   // 0: backlight off (pure black glass), 1: on
 /** Switch the LCD's LED backlight (see ScreenOptions.backlight) on or off, 0..1. */
-export function setScreenBacklight(level: number) { backlightLevel.value = level; }
+export function setScreenBacklight(level: number) { if (level !== backlightLevel.value) wake(SCREEN_WAKE_MS); backlightLevel.value = level; }
+/** How long the loop keeps drawing after the picture changes (the phosphor afterglow fades meanwhile). */
+const SCREEN_WAKE_MS = 300;
 
 /**
  * Locate the screen mesh by name and swap its material for an unlit, un-tonemapped one.
@@ -100,7 +112,8 @@ export function initScreen(root: THREE.Object3D, renderer: THREE.WebGLRenderer, 
       u0 = Math.min(u0, uv.getX(i)); u1 = Math.max(u1, uv.getX(i));
       v0 = Math.min(v0, uv.getY(i)); v1 = Math.max(v1, uv.getY(i));
     }
-    if (u1 > u0 && v1 > v0 && (u0 > 1e-4 || v0 > 1e-4 || u1 < 1 - 1e-4 || v1 < 1 - 1e-4)) {
+    // (A projection always is: in a model with big units, as the TRS-80's, its values lie far outside 0..1.)
+    if (u1 > u0 && v1 > v0 && (!!options.project || u0 > 1e-4 || v0 > 1e-4 || u1 < 1 - 1e-4 || v1 < 1 - 1e-4)) {
       for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - u0) / (u1 - u0), (uv.getY(i) - v0) / (v1 - v0));
       uv.needsUpdate = true;
     }
@@ -139,9 +152,17 @@ export function initScreen(root: THREE.Object3D, renderer: THREE.WebGLRenderer, 
   crt = crtOptions ? crtUniforms(crtOptions) : null;
   crtOpts = crtOptions;
   disposeTrail();
-  warmStart = -1;
+  warmStart = -1; offAt = -1; collapseStart = -1;   // another machine's tube: cold
+  tvOn = true; tvManaged = false; osdUntil = 0;
+  osdTex?.dispose();
+  osdTex = null;
+  if (crt) {
+    osdTex = new THREE.CanvasTexture(osdCanvas);
+    configure(osdTex);
+    crt.crtOsd.value = osdTex;
+  }
   // The shader differs by tube (three caches programs by this key, not by the code onBeforeCompile writes).
-  material.customProgramCacheKey = () => crtOptions ? `crt-${crtOptions.mask}-${!!crtOptions.persistence}-${!!crtOptions.composite}` : `lcd-${JSON.stringify(options.backlight ?? null)}`;
+  material.customProgramCacheKey = () => crtOptions ? `crt-${crtOptions.mask}-${!!crtOptions.persistence}-${!!crtOptions.composite}` : `lcd-${JSON.stringify(options.backlight ?? null)}-${JSON.stringify(options.panel ?? null)}`;
   material.onBeforeCompile = (shader) => {
     if (crt && crtOptions) {
       Object.assign(shader.uniforms, crt);
@@ -169,7 +190,27 @@ export function initScreen(root: THREE.Object3D, renderer: THREE.WebGLRenderer, 
           diffuseColor.rgb = diffuseColor.rgb * (1.0 - lift) + vec3(${bl.tint.map(f).join(', ')}) * lift
             + halo * ${f(bl.halo ?? 0)} * uBacklight;
         #endif` : '';
-      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + lcd + '\n#include <map_fragment_edge>');
+      const pn = options.panel;
+      const mapFragment = pn ? `
+        #ifdef USE_MAP
+          // Panel pixels: the scaler gives each one a single colour (the source read at its centre, bilinear, as a
+          // scaler interpolates), with the step between pixels smoothed over one screen pixel so it does not alias.
+          vec2 pnSize = vec2(${f(pn.pixels[0])}, ${f(pn.pixels[1])});
+          vec2 pnCell = vMapUv * pnSize;
+          vec2 pnFw = max(fwidth(pnCell), vec2(1e-4));   // panel pixels per screen pixel
+          vec2 pnUv = (floor(pnCell) + 0.5 + clamp((fract(pnCell) - 0.5) / pnFw, -0.5, 0.5)) / pnSize;
+          // Once panel pixels are smaller than screen pixels, read the source plainly (no stair-stepping).
+          pnUv = mix(pnUv, vMapUv, smoothstep(0.5, 1.0, max(pnFw.x, pnFw.y)));
+          vec3 pnCol = texture2D(map, pnUv).rgb;
+          // Sub-pixels: R, G, B stripes a third of a pixel wide, and the black matrix between rows. A sum of cosines
+          // with mean 1, each damped by its frequency per screen pixel, so far away it fades to the plain picture.
+          float pnAx = 0.75 * exp(-2.6 * pnFw.x * pnFw.x);
+          float pnAy = 0.3 * exp(-2.6 * pnFw.y * pnFw.y);
+          vec3 pnPhase = 6.28318531 * (pnCell.x - (vec3(0.0, 1.0, 2.0) + 0.5) / 3.0);
+          vec3 pnMask = (1.0 + pnAx * cos(pnPhase)) * (1.0 + pnAy * cos(6.28318531 * (pnCell.y - 0.5)));
+          diffuseColor.rgb *= pnCol * pnMask + ${f(pn.black ?? 0)};
+        #endif` : '#include <map_fragment>';
+      shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', mapFragment + lcd + '\n#include <map_fragment_edge>');
     }
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment_edge>', `
       #ifdef USE_MAP
@@ -193,7 +234,9 @@ function configure(tex: THREE.Texture) {
 
 /** Point the screen at a 2D canvas or a raw RGBA buffer (e.g. a view on the emulator's framebuffer). */
 export function setScreenSource(src: ScreenSource) {
+  wake(SCREEN_WAKE_MS);
   if (!material) throw new Error('initScreen() has not run');
+  if (collapseStart >= 0) endCollapse();
   material.color.set(0xffffff);
   const sameKind = current && ((src instanceof HTMLCanvasElement) === (current instanceof HTMLCanvasElement));
   const sameSize = current && !(src instanceof HTMLCanvasElement) && !(current instanceof HTMLCanvasElement)
@@ -226,6 +269,7 @@ export function setScreenSource(src: ScreenSource) {
  * Does a full upload instead while the frame's texture is not on the GPU yet.
  */
 export function updateScreenRows(frame: RawFrame, top: number, bottom: number) {
+  wake(SCREEN_WAKE_MS);
   const tex = material?.map;
   const glTex = tex && gl ? (gl.properties.get(tex) as { __webglTexture?: WebGLTexture }).__webglTexture : undefined;
   if (!gl || !tex || !glTex || current !== frame || tex.version !== uploadedVersion) {
@@ -245,6 +289,7 @@ export function updateScreenRows(frame: RawFrame, top: number, bottom: number) {
 
 /** Back to a black screen, as when the Mac is off. */
 export function clearScreen() {
+  wake(SCREEN_WAKE_MS);
   if (!material) return;
   material.map?.dispose();
   material.map = null;
@@ -252,12 +297,15 @@ export function clearScreen() {
   material.needsUpdate = true;
   current = null;
   uploadedVersion = -1;
-  warmStart = -1;
+  if (!tvManaged) { if (warmStart !== -1 || collapseStart >= 0) offAt = performance.now(); warmStart = -1; }   // a TV's tube keeps warming whatever the machine does
+  endCollapse();
   disposeTrail();
+  ensureIdleMap();
 }
 
 /** Call when the source content changed (e.g. emulator fb_seq advanced). */
 export function markScreenDirty() {
+  wake(SCREEN_WAKE_MS);
   if (material?.map) material.map.needsUpdate = true;
 }
 
@@ -265,6 +313,7 @@ export function getScreenMesh() { return screenMesh; }
 
 /** Adjust the CRT look live (e.g. from the console: imac.setCrt({ maskStrength: 0.5 })). */
 export function setCrt(o: Partial<CrtOptions>) {
+  wake(SCREEN_WAKE_MS);
   if (crt) setCrtUniforms(crt, o);
 }
 
@@ -317,30 +366,249 @@ function stepTrail(dt: number) {
   crt.crtTrail.value = trailB!.texture;
 }
 
+// --- A stand-alone TV (tv-power.ts) ------------------------------------------------------------------
+// It has its own power switch: while off the tube shows nothing, whatever the machine sends. Switched on, a cold
+// tube warms up (CrtOptions.warmUp), and then glows faintly (CrtOptions.floor) even with no picture; so a TV's
+// screen always has a texture (a black one when the machine sends nothing), which keeps the CRT shader running.
+// The TV's input label (its OSD) shows on the tube for a while after it comes on.
+let tvOn = true, tvManaged = false;
+let idleMap: THREE.DataTexture | null = null;
+let osdTex: THREE.CanvasTexture | null = null;
+let osdUntil = 0;
+const OSD_FADE_MS = 600;
+const osdCanvas = document.createElement('canvas');
+osdCanvas.width = 640; osdCanvas.height = 480;   // the 4:3 of the picture: texture coordinates are the picture's
+
+function ensureIdleMap() {
+  if (!tvManaged || !material || material.map) return;
+  idleMap ??= new THREE.DataTexture(new Uint8Array(4 * 3 * 4).map((_, i) => i % 4 === 3 ? 255 : 0), 4, 3, THREE.RGBAFormat, THREE.UnsignedByteType);
+  configure(idleMap);
+  idleMap.needsUpdate = true;
+  material.map = idleMap;
+  material.color.set(0xffffff);
+  material.needsUpdate = true;
+}
+
+export function setTvPowered(on: boolean) {
+  tvManaged = true; tvOn = on;
+  wake(SCREEN_WAKE_MS);
+  ensureIdleMap();
+  if (!crt) return;
+  if (!on) { crt.crtGain.value = 0; osdUntil = 0; return; }
+  if ((crtOpts?.warmUp ?? 0) > 0) { crt.crtGain.value = 0; warmStart = performance.now(); }
+  else { crt.crtGain.value = 1; }
+}
+
+/** The TV is gone (another machine, or a remount): its tube goes back to being an ordinary screen. */
+export function releaseTv() {
+  tvOn = true; tvManaged = false; osdUntil = 0;
+  if (crt) { crt.crtGain.value = 1; crt.crtOsdLevel.value = 0; }
+}
+
+/**
+ * Show `text` (the input, e.g. "AV 1") in green at the top left of the picture: for `seconds` once the tube has
+ * warmed up, fading out at the end. null hides it.
+ */
+export function showTvOsd(text: string | null, seconds = 10) {
+  wake(SCREEN_WAKE_MS);
+  if (!crt || !osdTex) return;
+  if (!text) { osdUntil = 0; return; }
+  const c = osdCanvas.getContext('2d')!;
+  c.fillStyle = '#000';
+  c.fillRect(0, 0, osdCanvas.width, osdCanvas.height);
+  c.fillStyle = '#3dff5e';
+  c.shadowColor = '#3dff5e';
+  c.shadowBlur = 5;
+  drawOsdText(c, text, 52, 56, 7);   // the TV's own blocky font, top left
+  osdTex.needsUpdate = true;
+  osdUntil = performance.now() + ((crtOpts?.warmUp ?? 0) + seconds) * 1000;
+}
+
 /** Call every frame: runs the CRT's warm-up and afterglow. */
 export function stepScreen(dt: number) {
   if (!crt || !crtOpts) return;
   crt.crtTime.value += dt;
+  const osdLeft = tvOn ? osdUntil - performance.now() : 0;
+  crt.crtOsdLevel.value = Math.min(Math.max(osdLeft / OSD_FADE_MS, 0), 1);
+  if (osdLeft > 0) wake(SCREEN_WAKE_MS);
+  if (!tvOn) { crt.crtGain.value = 0; return; }
   const warm = crtOpts.warmUp ?? 0;
+  if (collapseStart >= 0) { stepCollapse(); stepTrail(dt); return; }
   if (warm > 0 && warmStart === -3) {
-    if (pictureLit()) warmStart = performance.now(); else { crt.crtGain.value = 0; crt.crtFocus.value = 0; }
+    if (pictureLit()) {
+      // Switched off only a little while ago, the cathode is still hot: the warm-up starts part way in.
+      const offFor = offAt >= 0 ? (performance.now() - offAt) / 1000 : Infinity;
+      warmStart = performance.now() - warm * 1000 * Math.exp(-offFor / WARM_KEEP_S);
+    } else { crt.crtGain.value = 0; }
   }
+  const focus = crtOpts.warmFocus ?? 1;
   if (warm > 0 && warmStart >= 0) {
     const t = Math.min((performance.now() - warmStart) / 1000 / warm, 1);
     // The heater takes a moment before anything shows; then brightness climbs, and focus settles last.
     const heat = Math.min(Math.max((t - 0.06) / 0.94, 0), 1);
     crt.crtGain.value = heat * heat * (3 - 2 * heat) * (0.25 + 0.75 * heat);
-    crt.crtFocus.value = Math.pow(heat, 1.6);
+    const sharp = Math.min(Math.max((t - 0.3) / 0.7, 0), 1);
+    crt.crtFocus.value = 1 + (focus - 1) * (1 - sharp * sharp * (3 - 2 * sharp));
     if (t >= 1) { crt.crtGain.value = 1; crt.crtFocus.value = 1; warmStart = -2; }
   } else if (warmStart === -1 || warm <= 0) { crt.crtGain.value = 1; crt.crtFocus.value = 1; }
+  else if (warmStart === -3) { crt.crtFocus.value = focus; }
   stepTrail(dt);
 }
 
+/** True while the tube changes with no new picture: warming up, or composite dot crawl on a live picture. */
+export function screenAnimating(): boolean {
+  if (!crt || !crtOpts) return false;
+  if (tvManaged) {
+    if (!tvOn) return false;
+    if (osdUntil > performance.now() || ((crtOpts.warmUp ?? 0) > 0 && warmStart >= 0)) return true;
+  }
+  if (collapseStart >= 0) return true;
+  if (!current || !tvOn) return false;
+  if ((crtOpts.warmUp ?? 0) > 0 && warmStart >= 0) return true;
+  return (crtOpts.composite?.crawl ?? 0) > 0;
+}
+
+const SAMPLE_W = 24, SAMPLE_H = 18;
+let sampleCanvas: HTMLCanvasElement | null = null;
+let sampleCtx: CanvasRenderingContext2D | null = null;
+const lin = (v: number) => Math.pow(v / 255, 2.2);
+
+/**
+ * The colour of the picture on the tube right now, in linear light, averaged over a `cols` x `rows` grid
+ * (row 0 at the top) into `out`: what the TV throws on the room from each part of its face. Dimmed by the tube's
+ * warm-up; black while it is off or has no picture. Reads a small sample, so call it a few times a second.
+ * Returns false (and leaves `out` black) when there is nothing to show.
+ */
+export function sampleScreenGrid(cols: number, rows: number, out: THREE.Color[]): boolean {
+  for (const c of out) c.setRGB(0, 0, 0);
+  if (!tvOn || !current) return false;   // (a screen without a tube model, e.g. an LCD, has no warm-up gain: 1)
+  const sum = new Float32Array(cols * rows * 3), count = new Uint16Array(cols * rows);
+  try {
+    let data: ArrayLike<number>, at: (x: number, y: number) => number;
+    if (current instanceof HTMLCanvasElement) {
+      if (!sampleCanvas) {
+        sampleCanvas = document.createElement('canvas');
+        sampleCanvas.width = SAMPLE_W; sampleCanvas.height = SAMPLE_H;
+        sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+      }
+      if (!sampleCtx || !current.width || !current.height) return false;
+      sampleCtx.drawImage(current, 0, 0, SAMPLE_W, SAMPLE_H);
+      data = sampleCtx.getImageData(0, 0, SAMPLE_W, SAMPLE_H).data;
+      at = (x, y) => (y * SAMPLE_W + x) * 4;
+    } else {
+      const f = current;
+      data = f.data;
+      at = (x, y) => (Math.min(f.height - 1, Math.floor(((y + 0.5) / SAMPLE_H) * f.height)) * f.width
+        + Math.min(f.width - 1, Math.floor(((x + 0.5) / SAMPLE_W) * f.width))) * 4;
+    }
+    for (let y = 0; y < SAMPLE_H; y++) for (let x = 0; x < SAMPLE_W; x++) {
+      const i = at(x, y), cell = Math.min(rows - 1, Math.floor(y * rows / SAMPLE_H)) * cols + Math.min(cols - 1, Math.floor(x * cols / SAMPLE_W));
+      sum[cell * 3] += lin(data[i]); sum[cell * 3 + 1] += lin(data[i + 1]); sum[cell * 3 + 2] += lin(data[i + 2]);
+      count[cell]++;
+    }
+  } catch { return false; }   // a source that cannot be read: no light
+  const gain = crt ? crt.crtGain.value * crt.crtGain.value : 1;
+  const t = crt?.crtTint.value;   // a mono tube's phosphor colour: the frame itself is grey
+  for (let c = 0; c < cols * rows; c++) {
+    const k = count[c] ? gain / count[c] : 0;
+    out[c].setRGB(sum[c * 3] * k * (t?.x ?? 1), sum[c * 3 + 1] * k * (t?.y ?? 1), sum[c * 3 + 2] * k * (t?.z ?? 1));
+  }
+  return true;
+}
+
+// The picture as a light source (tv-light.ts): a small copy of what the tube shows, in linear light and with its
+// warm-up gain applied, with a full mip chain so the light can read it blurred (a rough surface, a far one) or
+// sharp (a polished one up close). Drawn on the GPU each frame the light is on: no readback, no lag.
+const LIGHT_MAP_W = 64, LIGHT_MAP_H = 48;
+let lightMapRt: THREE.WebGLRenderTarget | null = null;
+let lightMapMat: THREE.ShaderMaterial | null = null;
+let lightMapScene: THREE.Scene | null = null;
+const lightMapCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+
+/** Redraw the picture's light map from the tube's current state and return it (the same texture every call). */
+export function updateScreenLightMap(): THREE.Texture | null {
+  if (!gl) return null;
+  if (!lightMapRt) {
+    lightMapRt = new THREE.WebGLRenderTarget(LIGHT_MAP_W, LIGHT_MAP_H, {
+      type: THREE.HalfFloatType, format: THREE.RGBAFormat, depthBuffer: false,
+      generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
+      wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping,
+    });
+    lightMapMat = new THREE.ShaderMaterial({
+      uniforms: { map: { value: null }, gain: { value: 0 }, tint: { value: new THREE.Vector3(1, 1, 1) } },
+      vertexShader: 'void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }',
+      // The render target's texel (u, v) takes the picture's (u, v): the same orientation the screen mesh reads it in.
+      fragmentShader: 'uniform sampler2D map; uniform float gain; uniform vec3 tint; void main() { vec2 uv = gl_FragCoord.xy / vec2( '
+        + `${LIGHT_MAP_W}.0, ${LIGHT_MAP_H}.0 ); gl_FragColor = vec4( texture2D( map, uv ).rgb * tint * gain, 1.0 ); }`,
+      depthTest: false, depthWrite: false, toneMapped: false,
+    });
+    lightMapScene = new THREE.Scene();
+    lightMapScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), lightMapMat));
+  }
+  const map = material?.map ?? null;
+  const g = !tvOn ? 0 : crt ? crt.crtGain.value * crt.crtGain.value : 1;
+  lightMapMat!.uniforms.map.value = map;
+  lightMapMat!.uniforms.gain.value = map ? g : 0;
+  lightMapMat!.uniforms.tint.value.copy(crt?.crtTint.value ?? new THREE.Vector3(1, 1, 1));   // a mono tube lights the room its phosphor's colour
+  const prev = gl.getRenderTarget();
+  const xr = gl.xr.enabled; gl.xr.enabled = false;
+  gl.setRenderTarget(lightMapRt);
+  gl.render(lightMapScene!, lightMapCam);
+  gl.setRenderTarget(prev);
+  gl.xr.enabled = xr;
+  return lightMapRt.texture;
+}
+
+export function disposeScreenLightMap() {
+  lightMapRt?.dispose(); lightMapMat?.dispose();
+  lightMapRt = null; lightMapMat = null; lightMapScene = null;
+}
+
+// --- CRT: switch-off ----------------------------------------------------------------------------------
+// A tube that loses power stops deflecting before its anode has discharged: the last picture folds down to a bright
+// horizontal line, the line shrinks to a dot in the middle, and the dot fades (CrtOptions.offCollapse). The picture
+// texture is kept until the dot is gone, then the screen is cleared as usual.
+const WARM_KEEP_S = 25;   // s: how long a switched-off tube takes to cool (the warm-up left grows back over this)
+const COLLAPSE_FOLD = 0.12, COLLAPSE_SHRINK = 0.3;   // shares of offCollapse: to a line, then to a dot; the dot fades for the rest
+
+/** The machine was switched off: the CRT's switch-off collapse if it has one, else black at once (clearScreen). */
+export function powerOffScreen() {
+  const secs = crtOpts?.offCollapse ?? 0;
+  if (!crt || secs <= 0 || !material?.map || !current || tvManaged || (crt.crtGain.value <= 0.05)) { clearScreen(); return; }
+  wake(SCREEN_WAKE_MS);
+  collapseStart = performance.now();
+}
+
+function endCollapse() {
+  collapseStart = -1;
+  if (crt) crt.crtRaster.value.set(1, 1, 1);
+}
+
+function stepCollapse() {
+  const c = crt!, secs = crtOpts!.offCollapse!;
+  const t = (performance.now() - collapseStart) / 1000 / secs;
+  if (t >= 1) { clearScreen(); return; }
+  wake(SCREEN_WAKE_MS);
+  // The smallest the raster gets, as shares of the picture (4:3-ish face): the line about 1.5% of the height, and the
+  // undeflected spot, blooming and out of focus, a round blob about 2% of the width across.
+  const LINE = 0.012, SPOT_X = 0.018, SPOT_Y = SPOT_X * 1.5;
+  const ease = (a: number) => a * a * (3 - 2 * a);
+  const fold = ease(Math.min(t / COLLAPSE_FOLD, 1));
+  const shrink = ease(Math.min(Math.max((t - COLLAPSE_FOLD) / (COLLAPSE_SHRINK - COLLAPSE_FOLD), 0), 1));
+  const sy = 1 + (LINE - 1) * fold + (SPOT_Y - LINE) * shrink, sx = 1 + (SPOT_X - 1) * shrink;
+  // The beam current falls as the anode discharges; squeezed onto less phosphor, what is left glows brighter (capped:
+  // the phosphor saturates). The dot then fades out.
+  const charge = Math.exp(-1.2 * t);
+  const fade = t <= COLLAPSE_SHRINK ? 1 : Math.pow(1 - (t - COLLAPSE_SHRINK) / (1 - COLLAPSE_SHRINK), 2);
+  c.crtRaster.value.set(sx, sy, Math.min(Math.sqrt(1 / (sx * sy)), 24) * charge * fade);
+  c.crtFocus.value = 1;
+}
+
 /** Run the CRT warm-up again from cold (for console tests). */
-export function restartWarmUp() { warmStart = performance.now(); }
+export function restartWarmUp() { wake(SCREEN_WAKE_MS); warmStart = performance.now(); }
 
 /** Switch-on: the tube stays dark until the first lit picture arrives, then warms up. */
-export function armWarmUp() { warmStart = -3; }
+export function armWarmUp() { wake(SCREEN_WAKE_MS); if (!tvManaged) warmStart = -3; }   // a TV warms up when it is switched on, not with the machine
 
 function pictureLit(): boolean {
   if (!current) return false;

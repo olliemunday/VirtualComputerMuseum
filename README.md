@@ -1,4 +1,4 @@
-# Computeum
+# Virtual Computer Museum
 
 A virtual computer museum: classic machines, from Macs to PCs, consoles and a PDP-7, modelled in 3D and running for real in the browser on emulators compiled to WebAssembly. (The folder is still called `Virtual iMac`.)
 

@@ -1,13 +1,6 @@
 {
   "permissions": {
     "deny": [
-      "Read(./devices/**)",
-      "Read(./emulators/iphone4/devices/**)",
-      "Read(./temp/**)",
-      "Read(./_archive-*/**)",
-      "Read(./3d-web/vms/**/chunks/**)",
-      "Read(./emulators/mac/images/**)",
-      "Read(**/*.wasm)"
     ]
   }
 }

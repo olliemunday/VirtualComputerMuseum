@@ -1,5 +1,5 @@
-// Builds that reproduce the four hand-written PC VMs (src/vms.ts PC_PVI486_WIN95, PC_P166_WIN95, PC_IBM5150,
-// PC_DESKPRO386) from catalog parts; scripts/test-pc-config.mjs checks buildConfig() against their 86box.cfg.
+// Builds that reproduce the hand-written PC VMs (src/vms.ts PC_PVI486_WIN95, PC_P166_WIN95) from catalog parts;
+// scripts/test-pc-config.mjs checks buildConfig() against their 86box.cfg.
 // DEFAULT_BUILD is what a new custom tower starts with: the stock PVI-486 parts under a new buildId.
 
 import type { Build } from './types';
@@ -19,19 +19,33 @@ export const PRESETS: Record<string, Build> = {
     gpu: 's3-trio64vp-stealth64v-pci', sound: 'sb16', hdd: 'ide-540mb-win95', cdrom: null,
     fdd: ['fdd35-1.44-mpf920', null],
   },
-  'pc-ibm5150-basic': {
-    buildId: 'preset-ibm5150',
-    case: 'ibm5150-unit', board: 'ibm5150-board', cpu: 'i8088-4.77',
-    ram: ['ibm5150-bank-16kb', 'ibm5150-bank-16kb', 'ibm5150-bank-16kb', 'ibm5150-bank-16kb'],
-    gpu: 'ibm-mda', sound: null, hdd: null, cdrom: null,
-    fdd: ['fdd525-360', null],
+  'pc-v12p-pentium': {
+    buildId: 'preset-v12p',
+    case: 'vionex-babyat', board: 'acer-v12p', cpu: 'pentium-od-133',
+    ram: ['simm72-16mb', 'simm72-16mb', null, null],
+    gpu: 's3-trio64vp-stealth64v-pci', sound: 'sb16', hdd: 'ide-540mb-win95', cdrom: '86cd-4x',
+    fdd: ['fdd35-1.44-mpf920', null],
   },
-  'pc-deskpro386': {
-    buildId: 'preset-deskpro386',
-    case: 'deskpro386-chassis', board: 'deskpro386-board', cpu: 'i386dx-16',
-    ram: ['cpq386-1mb', 'cpq386-1mb', 'cpq386-1mb', 'cpq386-1mb'],
-    gpu: 'compaq-ega', sound: null, hdd: null, cdrom: null,
-    fdd: ['fdd525-1.2', 'fdd35-1.44-mpf920'],
+  'pc-v60n-pentiumpro': {
+    buildId: 'preset-v60n',
+    case: 'generic-atx-tower', board: 'acer-v60n', cpu: 'pentiumpro-133',
+    ram: ['dimm168-64mb', 'dimm168-64mb', null, null],
+    gpu: 's3-trio64vp-stealth64v-pci', sound: null, hdd: 'ide-1.2gb', cdrom: '86cd-4x',
+    fdd: ['fdd35-1.44-mpf920', null],
+  },
+  'pc-v62x-pentium2': {
+    buildId: 'preset-v62x',
+    case: 'generic-atx-tower', board: 'acer-v62x', cpu: 'pentium2-233',
+    ram: ['dimm168-64mb', 'dimm168-64mb', null, null],
+    gpu: 's3-trio64vp-stealth64v-pci', sound: null, hdd: 'ide-1.2gb', cdrom: '86cd-4x',
+    fdd: ['fdd35-1.44-mpf920', null],
+  },
+  'pc-cubx-celeron': {
+    buildId: 'preset-cubx',
+    case: 'generic-atx-tower', board: 'asus-cubx', cpu: 'celeron-233',
+    ram: ['dimm168-128mb', 'dimm168-128mb', null, null],
+    gpu: 'virge-gx2-agp', sound: null, hdd: 'ide-1.2gb', cdrom: '86cd-4x',
+    fdd: ['fdd35-1.44-mpf920', null],
   },
 };
 

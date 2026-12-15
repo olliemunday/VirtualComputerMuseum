@@ -52,9 +52,16 @@ runs it as the VM `ps1-openbios` ("Sony PlayStation (OpenBIOS)", `3d-web/src/vms
 3. Click the monitor's screen to send the keyboard to the pad (keys in the table below); Esc releases it.
 
 `?vm_no_save` and `?vm_args=...` work as for the other VMs (e.g. `?vm_args=--cpu=Interpreter`). The VM has no
-files and no disks, so nothing is fetched from `vms/ps1-openbios/` and no folder is needed. A disc later: the
-`.cue` goes in the definition's `files`, the `.bin` as a chunked disk with the file name the `.cue` names, and
-the `.cue` name in `args` (see the comment on `PS1_OPENBIOS`).
+files and no disks, so nothing is fetched from `vms/ps1-openbios/` and no folder is needed.
+
+Discs come from the media library: add a `.cue` with its `.bin` tracks (or a `.chd`, `.bin`, `.iso` ...), put the
+disc on the table and drop it on the console. The lid opens, the disc goes onto the spindle and the lid shuts. It
+works while the console runs or before power on. Opening the lid by hand takes the disc out; shutting it on a disc puts
+it back in. The page's slot is `3d-web/src/media/psx-cd-swap.ts`. The frontend polls `workerApi.media.takeDisc()` once
+per frame, and once before the first frame. It does the command through the core's libretro disk control (eject, add
+or replace an image, set the index, close) and answers `discDone(action, ok)`. A disc in at power on is in before the
+first frame, so the BIOS boots it. A disc put in later, into a console that has had no disc since power on, resets
+the console so it boots. After that, a new disc is a swap (for multi-disc games).
 
 Verified in the Claude app's built-in browser (Chromium): the module loads, main() runs, `audio_open` 44100 Hz
 16-bit stereo, the screen opens at 640x448, `reportSpeed` stays at 100 % for 2+ minutes, and key presses
@@ -126,7 +133,9 @@ Content: argv, e.g. `swanstation game.cue`. `--cpu=Interpreter` is also accepted
 Discs: the shim answers `RETRO_ENVIRONMENT_GET_VFS_INTERFACE` (v3). The core opens every file through libretro
 `filestream` (`cd_image_cue/bin` use `FileSystem::OpenMappableRFile`), via the hybrid VFS in
 `dep/libretro-common/vfs/vfs_hybrid.c`. With `VFS_HYBRID_SANDBOXED=1`, any path missing from the Emscripten FS goes
-to the shim. The shim matches the path's last component against `workerApi.disks.names()` and reads it in pieces
+to the shim. The shim matches the whole path, or else its last component, against `workerApi.disks.names()`. A library
+disc's files are disks named `m-<id>-<n>/<file>`, and the `.cue` names its tracks next to itself. So disks of the same
+item win, then any disk, then the same name in another case. The shim reads the file in pieces
 with `disks.read(id, ptr, offset, len)`. So a `.cue` written to MEMFS can name a 650 MB `.bin` that is never held in
 memory. VFS seek returns 0 on success, like libretro-common's own implementation; the core's `rfseek` callers
 test for that.
@@ -175,7 +184,8 @@ Web smoke test (`test-web.mjs`, verified):
 
 ## Known gaps
 
-- Only OpenBIOS has run in the browser. No disc packaging script yet.
+- Only OpenBIOS has run in the browser. Library discs go in (tested with dummy `.iso` and `.cue` + `.bin` images: the
+  core opens them, and the track resolves across disks), but no real game has booted in the browser yet.
 - No commercial game tested. The synthetic disc is random data: it has no PVD, so it does not boot. That is
   expected.
 - Booting a PS-EXE without a real BIOS does not run the program. The core patches the Sony BIOS shell entry

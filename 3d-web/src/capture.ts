@@ -1,5 +1,5 @@
 // Click (or tap) the 3D screen to drive the VM.
-//  - Mouse: the pointer is locked to the page; mouse and keyboard go to the guest until Esc.
+//  - Mouse: the pointer is locked to the page; mouse and keyboard go to the guest until Ctrl+Alt+` (Esc too, unless fullscreen Keyboard Lock keeps it for the guest).
 //    Where the browser refuses pointer lock (the Claude app's built-in browser: WrongDocumentError),
 //    the mouse works the page as a trackpad instead, as touch does below.
 //  - Touch (no pointer lock on phones): the whole page becomes a trackpad. Drag to move the
@@ -23,9 +23,11 @@ export type Capture = { readonly active: boolean; release(): void; /** Remove th
  * @param onMove called with every pointer movement sent to the guest (guest pixels), so the desk
  *               mouse can follow the hand
  * @param onKeySent called with every key sent to the guest, so the desk keyboard's keys can move
+ * @param onButtonSent called with every mouse button sent to the guest, so the desk mouse's button can move
  */
 export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, screen: THREE.Mesh, vm: Vm,
-  onMove?: (dx: number, dy: number) => void, onKeySent?: (down: boolean, code: string) => void): Capture {
+  onMove?: (dx: number, dy: number) => void, onKeySent?: (down: boolean, code: string) => void, onButtonSent?: (down: boolean, button: number) => void): Capture {
+  const sendButton = (down: boolean, button: number) => { vm.mouseButton(down, button); onButtonSent?.(down, button); };
   const sendKey = (down: boolean, code: string) => { vm.key(down, code); onKeySent?.(down, code); };
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
@@ -39,6 +41,8 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
   // Touch trackpad state
   let touchMode = false;
   let lockRequested = false;   // a pointer lock was asked for and not answered yet
+  let lockWanted = false;      // the pointer was locked at the last change
+  let deliberate = false;      // the next unlock is our own release(), not Esc
   let lockRefused = false;     // the browser refused it: trackpad mode with the mouse
   let touch: { id: number; x: number; y: number; x0: number; y0: number; t: number; moved: boolean; dragging: boolean } | null = null;
   let lastTapAt = 0;
@@ -58,11 +62,11 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
   hint.append(hintText, done);
   const coarse = matchMedia('(pointer: coarse)').matches;
   // What to call the machine in the hints: "the Mac", "the PC".
-  const noun = vm.definition.emulator === '86box' ? 'PC' : vm.definition.emulator === 'swanstation' ? 'PlayStation' : vm.definition.emulator === 'ppsspp' ? 'PSP' : vm.definition.emulator === 'vice' ? 'C64' : vm.definition.emulator === 'xpet' ? 'PET' : vm.definition.emulator === 'apple2' ? 'Apple II' : vm.definition.emulator === 'flycast' ? 'Dreamcast' : 'Mac';
+  const noun = vm.definition.emulator === '86box' ? 'PC' : vm.definition.emulator === 'swanstation' ? 'PlayStation' : vm.definition.emulator === 'ppsspp' ? 'PSP' : vm.definition.emulator === 'vice' ? 'C64' : vm.definition.emulator === 'xpet' ? 'PET' : vm.definition.emulator === 'apple2' ? 'Apple II' : vm.definition.emulator === 'alto' ? 'Alto' : vm.definition.emulator === 'flycast' ? 'Dreamcast' : vm.definition.emulator === 'bbc' ? 'BBC Micro' : vm.definition.emulator === 'sgi' ? 'Indigo2' : vm.definition.emulator === 'nes' ? 'NES' : vm.definition.emulator === 'snes' ? 'SNES' : vm.definition.emulator === 'genesis' ? 'Mega Drive' : vm.definition.emulator === 'ps2' ? 'PlayStation 2' : 'Mac';
   const showHint = () => {
     done.style.display = touchMode ? '' : 'none';
     hintText.textContent = touchMode ? (lockRefused ? 'Drag to move · click to click · keys go to the ' + noun : 'Drag to move · tap to click')
-      : locked() ? 'Press Esc to release the mouse and keyboard'
+      : locked() ? 'Press Ctrl+Alt+` to release the mouse and keyboard'
       : `${coarse ? 'Tap' : 'Click'} the screen to use the ${noun}`;
   };
   showHint();
@@ -117,7 +121,7 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
 
   function releaseAll() {
     // Don't leave anything stuck down in the guest.
-    for (const b of heldButtons) vm.mouseButton(false, b);
+    for (const b of heldButtons) sendButton(false, b);
     for (const k of heldKeys) sendKey(false, k);
     heldButtons.clear(); heldKeys.clear();
     fracX = fracY = 0;
@@ -146,11 +150,11 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
       const now = performance.now();
       const dragging = now - lastTapAt < DOUBLE_TAP_MS;  // double-tap-and-hold: drag with the button down
       touch = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: now, moved: false, dragging };
-      if (dragging) { heldButtons.add(0); vm.mouseButton(true, 0); }
+      if (dragging) { heldButtons.add(0); sendButton(true, 0); }
     } else if (locked()) {
       swallow(e);
       heldButtons.add(e.button);
-      vm.mouseButton(true, e.button);
+      sendButton(true, e.button);
     } else if (e.target === canvas && e.button === 0 && !e.shiftKey && !e.altKey && onScreen(e)) {
       down = { x: e.clientX, y: e.clientY, t: performance.now() };
     }
@@ -164,11 +168,11 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
       const t = touch; touch = null;
       const now = performance.now();
       if (t.dragging) {
-        heldButtons.delete(0); vm.mouseButton(false, 0);
+        heldButtons.delete(0); sendButton(false, 0);
         lastTapAt = 0;
       } else if (!t.moved && now - t.t <= TAP_MAX_MS && e.type === 'pointerup') {
-        vm.mouseButton(true, 0);
-        setTimeout(() => vm.mouseButton(false, 0), 60);
+        sendButton(true, 0);
+        setTimeout(() => sendButton(false, 0), 60);
         lastTapAt = now;
       }
       return;
@@ -176,7 +180,7 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
     if (locked()) {
       swallow(e);
       heldButtons.delete(e.button);
-      vm.mouseButton(false, e.button);
+      sendButton(false, e.button);
       return;
     }
     const d = down; down = null;
@@ -217,6 +221,8 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
     if (!active()) return;
     swallow(e);
     const isDown = e.type === 'keydown';
+    // Ctrl+Alt+` releases the mouse and keyboard (Esc is kept for the guest where Keyboard Lock works).
+    if (isDown && e.ctrlKey && e.altKey && e.code === 'Backquote') { release(); return; }
     if (isDown && e.repeat) return;      // the guest does its own key repeat
     if (isDown) heldKeys.add(e.code); else heldKeys.delete(e.code);
     sendKey(isDown, e.code);
@@ -236,12 +242,33 @@ export function initCapture(canvas: HTMLCanvasElement, camera: THREE.Camera, scr
   }, { signal });
   document.addEventListener('pointerlockchange', () => {
     lockRequested = false;
+    const wasLocked = lockWanted;
     if (!locked()) releaseAll();
+    native?.setCaptured(locked());
+    lockWanted = locked();
+    // Electron: the lock dropped without our release (Esc): give Esc to the guest and take the lock back.
+    if (native && wasLocked && !locked() && !deliberate) {
+      sendKey(true, 'Escape'); setTimeout(() => sendKey(false, 'Escape'), 60);
+      native.relock?.();
+    }
+    deliberate = false;
+    // Keyboard Lock (Chrome/Edge, fullscreen only) lets Esc reach the guest instead of leaving the capture.
+    const kb = (navigator as any).keyboard;
+    if (locked()) kb?.lock?.(['Escape']).catch?.(() => {}); else kb?.unlock?.();
     showHint();
   }, { signal });
   window.addEventListener('resize', () => { if (active()) updateScale(); }, { signal });
 
-  const release = () => { if (locked()) document.exitPointerLock(); setTouchMode(false); };
+  // Electron: the shell swallows Esc while captured and hands it over here (desktop/main.js).
+  const native = (window as any).computeumNative as { relock?(): void; setCaptured(on: boolean): void; onEsc(cb: (down: boolean) => void): void } | undefined;
+  native?.onEsc?.((down) => {
+    if (!active()) return;
+    if (down) heldKeys.add('Escape'); else heldKeys.delete('Escape');
+    sendKey(down, 'Escape');
+  });
+
+  (window as any).__computeumRelock = () => { updateScale(); (canvas.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); };
+  const release = () => { if (locked()) { deliberate = true; document.exitPointerLock(); } setTouchMode(false); };
   return {
     get active() { return active(); },
     release,

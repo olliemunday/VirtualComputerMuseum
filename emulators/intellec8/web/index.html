@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Intellec 8/80</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b0d0b; --fg:#7dff9a; --dim:#3c7a4a; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.3 ui-monospace,Menlo,Consolas,monospace; display:flex; flex-direction:column; height:100vh; }
+  header { padding:8px 16px; color:var(--dim); display:flex; gap:16px; align-items:center; flex-wrap:wrap; border-bottom:1px solid #1d2a1f; }
+  header b { color:var(--fg); font-weight:600; }
+  button { background:#12301a; color:var(--fg); border:1px solid #2a5a36; padding:3px 10px; font:inherit; cursor:pointer; }
+  #leds { letter-spacing:3px; }
+  #term { flex:1; margin:0; padding:12px 16px; overflow:auto; white-space:pre; outline:none; }
+  #term:focus { box-shadow: inset 0 0 0 1px #2a5a36; }
+</style>
+<header>
+  <b>Intellec 8/80</b> <span>8080 @ 2 MHz · monitor V4.0 · TTY console</span>
+  <button id="reset">Reset</button> <span id="leds"></span> <span id="stat"></span>
+</header>
+<pre id="term" tabindex="0"></pre>
+<script src="main.js" type="module"></script>

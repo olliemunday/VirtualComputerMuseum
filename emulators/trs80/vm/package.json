@@ -1,0 +1,10 @@
+{
+  "name": "trs80-web-build",
+  "private": true,
+  "description": "Third-party packages the upstream trs80 sources import by name (versions as in external-sources/trs80/package-lock.json). Build-time only.",
+  "dependencies": {
+    "fflate": "0.8.3",
+    "strongly-typed-events": "3.0.11",
+    "teamten-ts-utils": "1.0.3"
+  }
+}

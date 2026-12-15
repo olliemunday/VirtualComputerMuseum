@@ -17,8 +17,10 @@
 // update() then resolves 'rebuild' and the caller makes a new tower.
 
 import * as THREE from 'three';
-import { type Build, type PartKind, catalog, findPart } from './types';
+import { type Build, type CardKind, type PartKind, CARD_KINDS, cardPart, catalog, findPart } from './types';
 import { assignSlots } from './compat';
+import type { SlotPart } from '../media/drive-parts';
+import { CDROM_LABEL, CDROM_SLOT_ID, fddLabel, fddSlotId } from './media-slots';
 
 export type Loader = (file: string) => Promise<THREE.Object3D>;
 
@@ -31,6 +33,8 @@ export type Tower = {
   update(build: Build): Promise<'ok' | 'rebuild'>;
   /** The floppy drive model fitted as drive `i` (0 = A:, 1 = B:), or null. */
   drive(i: number): THREE.Object3D | null;
+  /** The CD-ROM drive model fitted (`part:cdrom:<bay>`), or null. */
+  cdrom(): THREE.Object3D | null;
   /** Called after any part is added or removed (for shadows, reflections and click targets). */
   onChange(cb: () => void): void;
 };
@@ -60,6 +64,8 @@ type Want = { file: string; parent: 'case' | 'board'; mount: string; offset?: [n
 // A hard drive sits in a 3.5" bay behind the bay's blank cover: 20 mm back from a front-panel drive's position, so
 // its front is flush with the drive cage's front edge (Mount_Bay* puts a 148 mm drive flush with the bezel).
 const HDD_SETBACK = 0.02;
+// cd-drive-1.glb's origin is its centre but its bezel is 95.7 mm ahead of it; bay faces sit 74 mm ahead of the mount.
+const CDROM_SETBACK = 0.0217;
 
 // Where each part goes for this build, keyed by role ('board', 'cpu', 'ram0', 'gpu', 'fdd0', 'cdrom', ...).
 function plan(build: Build): { wants: Map<string, Want>; hide: Set<string> } {
@@ -79,12 +85,12 @@ function plan(build: Build): { wants: Map<string, Want>; hide: Set<string> } {
       wants.set(`ram${i}:${ram.id}`, { file: ram.model, parent: 'board', mount, rename: (o) => renameSimm(o, i + 1, mb) });
     });
   }
-  const cardAt = new Map<number, { kind: 'gpu' | 'sound'; modelled: boolean }>();
+  const cardAt = new Map<number, { kind: CardKind; modelled: boolean }>();
   // Cards: their slot's mount for the card's bus; the rear opening's bracket comes out (see standIns above).
   if (board) {
     const slots = assignSlots(build);
-    for (const kind of ['gpu', 'sound'] as const) {
-      const part = kind === 'gpu' ? findPart('gpu', build.gpu) : findPart('sound', build.sound);
+    for (const kind of CARD_KINDS) {
+      const part = cardPart(build, kind);
       const slotId = slots[kind];
       if (!part || !slotId) continue;
       const slot = board.slots.find((s) => s.id === slotId)!;
@@ -119,14 +125,18 @@ function plan(build: Build): { wants: Map<string, Want>; hide: Set<string> } {
     if (!part) continue;
     const bay = take(part.size);
     if (!bay || !bay.mount || !part.model) continue;
-    wants.set(`${d.role}:${bay.id}`, { file: part.model, parent: 'case', mount: bay.mount });
+    wants.set(`${d.role}:${bay.id}`, { file: part.model, parent: 'case', mount: bay.mount, offset: d.kind === 'cdrom' ? [0, 0, -CDROM_SETBACK] : undefined });
     if (bay.blank) hide.add(bay.blank);
   }
-  // The hard drive takes a bay the front-panel drives left free, and keeps that bay's blank cover.
+  // The hard drive goes in the case's internal bay if it has one (CasePart.hddMount); else it takes a bay the
+  // front-panel drives left free, and keeps that bay's blank cover.
   const hdd = findPart('hdd', build.hdd);
   if (hdd?.model) {
-    const bay = take('35');
-    if (bay?.mount) wants.set(`hdd:${bay.id}`, { file: hdd.model, parent: 'case', mount: bay.mount, offset: [0, 0, -HDD_SETBACK] });
+    if (kase.hddMount) wants.set('hdd:internal', { file: hdd.model, parent: 'case', mount: kase.hddMount });
+    else {
+      const bay = take('35');
+      if (bay?.mount) wants.set(`hdd:${bay.id}`, { file: hdd.model, parent: 'case', mount: bay.mount, offset: [0, 0, -HDD_SETBACK] });
+    }
   }
   return { wants, hide };
 }
@@ -225,6 +235,39 @@ export async function assembleTower(build: Build, load: Loader): Promise<Tower> 
       for (const [role, p] of placed) if (role.startsWith(`fdd${i}:`)) return p.obj;
       return null;
     },
+    cdrom() {
+      for (const [role, p] of placed) if (role.startsWith('cdrom:')) return p.obj;
+      return null;
+    },
     onChange(cb) { listeners.push(cb); },
   };
+}
+
+/**
+ * cd-drive-1.glb's tray, in the drive's own frame (front +z, top +y; pc-build/cd-drive.ts slides it, media/drive-parts.ts
+ * seats a disc on it): the disc well's centre [x, z] with the tray in (its 120 mm recess spans z -0.038..0.081, the
+ * floor under the disc's rim is found by rays), and how far the tray comes out: 145 mm leaves the whole well, and a
+ * disc on it, clear of the bezel (face at z 0.0957), with the tray's back end still 25 mm inside the drive.
+ */
+export const CD_TRAY = { node: 'Drive Tray', button: 'Eject Button', face: 'Drive Face', seatAt: [0, 0.0218] as [number, number], travel: 0.145, seconds: 1.2 };
+
+/**
+ * The 3D side of the custom PC's media slots (media/drive-parts.ts): a floppy 'slot' part per fitted floppy drive
+ * model, on the drive's own node (`part:fdd<i>:<bay>`; its mouth comes from the drive's Shutter / Bezel), and a 'tray'
+ * part on the fitted CD-ROM drive (`part:cdrom:<bay>`; its tray slides out along the drive's +z, CD_TRAY). Only 3.5"
+ * floppy drives: the 5.25" slot (pc-build/media-slots.ts) has no drive model or animation yet.
+ */
+export function towerSlots(build: Build, tower: Tower): SlotPart[] {
+  const out: SlotPart[] = [];
+  build.fdd.forEach((id, i) => {
+    const part = findPart('fdd', id), node = tower.drive(i);
+    if (!part || part.size !== '35' || !node) return;
+    out.push({ slot: fddSlotId(i), part: 'slot', label: fddLabel(i), properName: true, node: node.name });
+  });
+  const cd = tower.cdrom();
+  if (findPart('cdrom', build.cdrom) && cd) {
+    out.push({ slot: CDROM_SLOT_ID, part: 'tray', label: CDROM_LABEL, node: cd.name, tray: CD_TRAY.node, aim: [CD_TRAY.node, CD_TRAY.face],
+      seatAt: CD_TRAY.seatAt, direction: [0, 0, 1], travel: CD_TRAY.travel, seconds: CD_TRAY.seconds, byHand: true });
+  }
+  return out;
 }

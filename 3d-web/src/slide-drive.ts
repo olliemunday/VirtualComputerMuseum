@@ -18,6 +18,11 @@ export type SlideDriveSpec = {
   trayMaterials?: string[];
   /** The eject button's mesh: it is on the tray's front plate, so it comes out with it, and sinks while pressed. */
   button: string;
+  /**
+   * The eject button is on the case, not on the tray (the PlayStation 2's), so it stays put; and it works the tray by
+   * hand, powered or not (main.ts: the tray's disc comes out with it, and goes in when it is closed: media/scene.ts).
+   */
+  byHand?: boolean;
   /** Which way the tray slides out, in world coordinates. */
   direction: [number, number, number];
   /** How far it comes out, in metres. */
@@ -57,7 +62,8 @@ export function initSlideDrive(model: THREE.Object3D, spec: SlideDriveSpec, came
   const rest = nodes.map((n) => n.position.clone());
   const out = nodes.map((n) => local(n, dir.clone().multiplyScalar(spec.travel)));
   const buttonRest = button.position.clone();
-  const buttonOut = local(button, dir.clone().multiplyScalar(spec.travel));   // it is on the tray's front plate, so it rides out with it
+  // On the tray's front plate it rides out with it; on the case (byHand) it stays.
+  const buttonOut = spec.byHand ? new THREE.Vector3() : local(button, dir.clone().multiplyScalar(spec.travel));
   const buttonIn = local(button, dir.clone().multiplyScalar(-PRESS_DEPTH));
 
   let phase = 0, target = 0, version = 0, wanted = false, press = 0, pressing = false;

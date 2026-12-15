@@ -8,7 +8,9 @@ import { type Build, type DeviceSection, type PartFile, getPart, findPart } from
 
 export interface ConfigOptions {
   hddFile?: string;                     // hdd_01_fn (default disks/hdd.img)
+  hddGeometry?: { cylinders: number; heads: number; sectors: number };   // a library disk's CHS, instead of the part's
   floppyFn?: (string | undefined)[];    // fdd_0N_fn: image inserted in drive N at power-on
+  modemPhonebook?: string;              // the modem's phonebook file (phone.ts)
 }
 
 // 86Box prints doubles with %g, so 3 is "3" and 2.5 is "2.5".
@@ -55,18 +57,26 @@ export function buildConfig(build: Build, opts: ConfigOptions = {}): string {
     ['mem_size', memSizeKB(build)],
   ]);
   device(out, board.device);
-  section(out, 'Video', [['gfxcard', gpu ? gpu.gfxcard : 'none']]);
+  // No card: the board's built-in video when it has one.
+  section(out, 'Video', [['gfxcard', gpu ? gpu.gfxcard : board.onboardVideo ? 'internal' : 'none']]);
   device(out, gpu?.device ?? null);
   section(out, 'Input devices', [
     ['keyboard_type', board.input.keyboard_type], ['mouse_type', board.input.mouse_type], ['tablet_type', 'none'],
   ]);
   section(out, 'Sound', [['sndcard', sound ? sound.sndcard : 'none']]);
   section(out, 'Network', [['net_01_link', 0]]);
+  // A modem card is a Hayes modem on its serial port (86Box char device `char_modem`).
+  const modem = findPart('modem', build.modem);
+  if (modem) {
+    section(out, 'Ports (COM & LPT)', [[`serial${modem.com}_enabled`, 1], [`serial${modem.com}_device`, 'char_modem']]);
+    // The device's section is named after it and its port (device.c: "<name> #<instance>", the COM number).
+    if (opts.modemPhonebook) section(out, `Standard Hayes-compliant Modem #${modem.com}`, [['phonebook_file', opts.modemPhonebook]]);
+  }
   if (hdd) {
     section(out, 'Hard disks', [
       ['hdd_01_fn', opts.hddFile ?? 'disks/hdd.img'],
       ['hdd_01_ide_channel', '0:0'],
-      ['hdd_01_parameters', `${hdd.sectors}, ${hdd.heads}, ${hdd.cylinders}, 0, ide`],
+      ['hdd_01_parameters', `${(opts.hddGeometry ?? hdd).sectors}, ${(opts.hddGeometry ?? hdd).heads}, ${(opts.hddGeometry ?? hdd).cylinders}, 0, ide`],
       ['hdd_01_speed', hdd.speed],
     ]);
   }

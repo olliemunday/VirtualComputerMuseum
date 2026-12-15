@@ -22,6 +22,8 @@ export type DeskMouse = {
    * the Mac). It stops at obstacles and when the cable is taut, like a drag. Does not call onMove.
    */
   nudge(dx: number, dz: number): void;
+  /** Hold button part `i` of `buttons` down or let it up (the hand clicks while the Mac has the mouse). */
+  hold(i: number, down: boolean): void;
   dispose(): void;
 };
 
@@ -35,6 +37,8 @@ export type DeskMouseOptions = {
   onClick?: (button: number) => void;
   /** Separate button parts (children of the mouse): clicking one presses just it, and onClick says which. */
   buttons?: THREE.Object3D[];
+  /** The shell does not click or dip when pressed (a mouse with buttons: only they do); it can still be dragged. */
+  inertShell?: boolean;
   /** Called as a drag moves the mouse, with how far it went (metres on the table, x and z). */
   onMove?: (dx: number, dz: number) => void;
   /** Its cable: given where the mouse wants to go, says where it can (see cable.ts). */
@@ -57,7 +61,7 @@ type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
  */
 export function initDeskMouse(mouse: THREE.Object3D, table: THREE.Object3D, blockers: THREE.Object3D[],
   base: THREE.Object3D | null, camera: THREE.Camera, canvas: HTMLCanvasElement,
-  { onDrop, onClick, onMove, tether, baseParts, buttons = [] }: DeskMouseOptions = {}): DeskMouse {
+  { onDrop, onClick, onMove, tether, baseParts, buttons = [], inertShell }: DeskMouseOptions = {}): DeskMouse {
   const meshes: THREE.Mesh[] = [];
   mouse.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
 
@@ -254,7 +258,7 @@ export function initDeskMouse(mouse: THREE.Object3D, table: THREE.Object3D, bloc
     if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId);
     const d = drag;
     drag = null;
-    if (!d.moved && e.type === 'pointerup' && performance.now() - d.t <= CLICK_MAX_MS) { press(d.button); onClick?.(d.button); }
+    if (!d.moved && e.type === 'pointerup' && performance.now() - d.t <= CLICK_MAX_MS && !(inertShell && d.button < 0)) { press(d.button); onClick?.(d.button); }
     canvas.style.cursor = hitMouse(e) ? 'grab' : '';
     onDrop?.();
   };
@@ -263,6 +267,14 @@ export function initDeskMouse(mouse: THREE.Object3D, table: THREE.Object3D, bloc
 
   return {
     get pose() { return `${world.x.toFixed(5)} ${world.z.toFixed(5)}`; },
+    hold(i, down) {
+      const b = buttons[i];
+      if (!b || drag) return;
+      clearTimeout(pressTimer);
+      const rest = buttonRest[i], p = b.parent!;
+      b.position.copy(down ? p.worldToLocal(p.localToWorld(rest.clone()).add(new THREE.Vector3(0, -PRESS_DEPTH, 0))) : rest);
+      b.updateMatrixWorld(true);
+    },
     nudge(dx, dz) { if (!drag) moveTo(world.clone().add(new THREE.Vector3(dx, 0, dz))); },
     dispose() {
       listeners.abort(); clearTimeout(pressTimer); if (drag || hover) canvas.style.cursor = ''; drag = null;

@@ -1,11 +1,15 @@
 // Smoke test of the web module under Node, with a stub workerApi: boots the //e, types a BASIC line through
-// the same key codes the page sends, and checks the screen. Usage: node test-web.mjs [out.ppm]
+// the same key codes the page sends, and checks the screen. Usage: node test-web.mjs [out.ppm] [disk image]
+// With no disk the drive spins at power on, so RESET is pressed first (as on a real //e). With a disk image, it goes in
+// drive 1 through the media calls the worker makes (takeFloppy / disks / floppyDone) and boots; nothing is typed.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const out = process.argv[2] ?? join(here, 'build', 'frame.ppm');
+const diskPath = process.argv[3];
+const disk = diskPath ? readFileSync(diskPath) : null;
 const wasm = readFileSync(join(here, 'build', 'apple2.wasm'));
 const { default: createModule } = await import(join(here, 'build', 'apple2.js'));
 
@@ -18,9 +22,10 @@ const script = [  // [frame, code, down]
   ['Enter', 1], ['Enter', 0],
 ].map(([k, d]) => [k === 'Space' ? 0x39 : SC[k], d]);
 
-const FRAMES = 400;
+const FRAMES = disk ? 900 : 400;
 let frame = 0, audioBytes = 0, audioNonZero = 0, fb, video, queue = [...script];
-let heap;
+let heap, resetDone = false, diskTaken = false;
+const floppyWords = [];
 const stop = new Error('done');
 const input = {};
 const workerApi = {
@@ -36,13 +41,22 @@ const workerApi = {
   },
   acquireInputLock() {
     // Hand over one key event from frame 300 on (the boot takes ~2 s of emulated time).
-    const ev = frame >= 180 ? queue.shift() : undefined;
+    const ev = frame >= 180 && !disk ? queue.shift() : undefined;
     input[5] = ev ? 1 : 0; input[6] = ev?.[0] ?? 0; input[7] = ev?.[1] ?? 0;
     return 1;
   },
   getInputValue: (a) => input[a] ?? 0,
   releaseInputLock() {},
-  consumeReset: () => 0,
+  consumeReset: () => (!disk && frame === 100 && !resetDone ? (resetDone = true, 1) : 0),
+  floppyStatus(w) { floppyWords.push(`${frame}:${w}`); },
+  media: disk && {
+    takeFloppy: () => (diskTaken ? null : (diskTaken = true, { action: 1, drive: 0, readOnly: false, name: `m-1-0/${diskPath.split('/').pop()}` })),
+    floppyDone(drive, action, ok) { console.log(`floppyDone drive ${drive} action ${action} ok ${ok}`); },
+  },
+  disks: {
+    open: () => 1, close() {}, size: () => disk.length,
+    read(id, ptr, off, len) { heap().set(disk.subarray(off, off + len), ptr); return len; },
+  },
   reportSpeed() {},
   // Real time, as in the worker: the module paces itself to 60 frames a second.
   sleep: (seconds) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, seconds * 1000),
@@ -65,4 +79,5 @@ for (let i = 0; i < w * h; i++) if (fb[i * 4] + fb[i * 4 + 1] + fb[i * 4 + 2] > 
 const ppm = Buffer.concat([Buffer.from(`P6 ${w} ${h} 255\n`), Buffer.from(Array.from({ length: w * h }, (_, i) => [fb[i * 4], fb[i * 4 + 1], fb[i * 4 + 2]]).flat())]);
 writeFileSync(out, ppm);
 console.log(`${frame} frames in ${ms.toFixed(0)} ms (${(frame / 60 * 1000 / ms * 100).toFixed(0)}% of real time), video ${w}x${h}, lit pixels ${lit}, audio ${audioBytes} bytes (${audioNonZero} non-zero samples), frame -> ${out}`);
+if (floppyWords.length) console.log(`floppy status (frame:word) ${floppyWords.join(' ')}`);
 if (!lit) { console.error('FAIL: blank screen'); process.exit(1); }

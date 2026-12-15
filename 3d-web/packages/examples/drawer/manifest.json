@@ -1,0 +1,10 @@
+{
+  "format": "computeum-package", "version": 1, "api": 1,
+  "id": "example-drawer", "name": "Drawer", "author": "Example",
+  "description": "A cabinet with a drawer that slides out, glows while open and says so.",
+  "model": "model.glb",
+  "nodes": { "drawer": "Drawer", "front": "DrawerFront" },
+  "script": "main.js",
+  "footprint": { "w": 0.24, "d": 0.2, "h": 0.16 },
+  "clearance": { "w": 0.3, "d": 0.34 }
+}

@@ -1,19 +1,21 @@
-// The custom PC's parts picker: a frosted panel (on the right; a bottom sheet on narrow screens) with a Stock /
-// Custom toggle, one row per slot (Case, Board, CPU, RAM 1..N, Video, Sound, Hard disk, CD-ROM, Floppy A/B) whose
-// dropdown lists the catalog with incompatible parts greyed and the reason given, a spec summary with the build's
-// problems, and the "Floppy images…" manager. It is opened from the machine menu (a SwitcherAction in main.ts).
+// The parts section of the Custom PC's one build form (setup.ts): one row per slot inside the case (Board, CPU,
+// RAM 1..N, Video, Sound, Hard disk, CD-ROM, Floppy A/B) whose dropdown lists the catalog with incompatible parts
+// greyed and the reason given, a spec summary with the build's problems, and the "Floppy images…" manager. Also owns
+// the shared .pcb panel styles.
 //
 // setPart(slot, partId) is the one way parts change (drag-into-slot will call it too). Every change is saved
 // (state.ts), which re-assembles the 3D tower and, while the VM runs, offers "Restart to apply".
 
-import { type Build, type PartKind, findPart } from './types';
-import { partOptions, validateBuild } from './compat';
+import { type Build, type PartKind, catalog, findPart } from './types';
+import { checkPart, partOptions, validateBuild } from './compat';
 import { memSizeKB } from './config';
-import { buildMode, currentBuild, diskInDrive, needsRestart, onBuildChanged, onDiskChanged, setBuild, setDiskInDrive, setMode } from './state';
+import { currentBuild, diskInDrive, needsRestart, onDiskChanged, setBuild, setDiskInDrive } from './state';
+import { diskImagesAvailable, openNewDiskDialog, openPickDiskDialog } from './disk-create';
+import { library } from '../media/library';
 import { type FloppyImage, listFloppyImages, onFloppyImagesChanged, openFloppyImageManager } from './floppy-images';
 
 /** A slot: a part kind, or a RAM slot / floppy drive by index ('ram0', 'fdd1'). */
-export type Slot = 'case' | 'board' | 'cpu' | 'gpu' | 'sound' | 'hdd' | 'cdrom' | `ram${number}` | `fdd${number}`;
+export type Slot = 'case' | 'board' | 'cpu' | 'gpu' | 'sound' | 'modem' | 'hdd' | 'cdrom' | `ram${number}` | `fdd${number}`;
 
 const slotKind = (slot: Slot): { kind: PartKind; index: number } => {
   const m = /^(ram|fdd)(\d+)$/.exec(slot);
@@ -28,11 +30,38 @@ export function setPart(slot: Slot, partId: string | null) {
   else if (kind === 'fdd') b.fdd[index] = partId;
   else if (kind === 'case' || kind === 'board' || kind === 'cpu') { if (!partId) return; (b as unknown as Record<string, string>)[kind] = partId; }
   else (b as unknown as Record<string, string | null>)[kind] = partId;
-  if (kind === 'board') {
-    const n = findPart('board', partId)?.ram.slots ?? b.ram.length;
-    b.ram = Array.from({ length: n }, (_, i) => b.ram[i] ?? null);
+  // A board must fit the case (a Baby AT board can't go in an ATX case): a case change swaps in a board that fits.
+  if (kind === 'board' && !boardFitsCase(b.board, b.case)) return;
+  if (kind === 'case' && !boardFitsCase(b.board, b.case)) {
+    const board = catalog.board.find((p) => boardFitsCase(p.id, b.case));
+    if (!board) return;
+    b.board = board.id;
+    fitToBoard(b);
   }
+  if (kind === 'board') fitToBoard(b);
   setBuild(b);
+}
+
+/** Whether the board's form factor is one the case takes. */
+export function boardFitsCase(boardId: string, caseId: string): boolean {
+  const board = findPart('board', boardId), kase = findPart('case', caseId);
+  return !board || !kase || kase.formFactors.includes(board.formFactor);
+}
+
+/**
+ * After a board change: resize the RAM slots to the board's, and, when the board was swapped in for a new case,
+ * pick a CPU and memory that fit it (the first that do), so the build is whole.
+ */
+function fitToBoard(b: Build) {
+  const n = findPart('board', b.board)?.ram.slots ?? b.ram.length;
+  b.ram = Array.from({ length: n }, (_, i) => b.ram[i] ?? null);
+  if (!checkPart(b, 'cpu', b.cpu).ok) b.cpu = catalog.cpu.find((p) => checkPart(b, 'cpu', p.id).ok)?.id ?? b.cpu;
+  if (b.ram.some((r, i) => r && !checkPart(b, 'ram', r, i).ok)) {
+    b.ram = b.ram.map(() => null);
+    // Fill slots with the first module that fits until the board is happy (a bank may need a pair).
+    const mod = catalog.ram.find((p) => checkPart(b, 'ram', p.id, 0).ok);
+    if (mod) for (let i = 0; i < b.ram.length && !validateBuild(b).ok; i++) b.ram[i] = mod.id;
+  }
 }
 
 const CSS = `
@@ -61,6 +90,8 @@ const CSS = `
 .pcb-row select { width: 100%; min-width: 0; padding: 5px 6px; border-radius: 8px; border: 0; background: rgba(0,0,0,.05); }
 .pcb-row select:disabled { opacity: .55; }
 .pcb-row select.disk { grid-column: 2; }
+.pcb-row .hdd-img { grid-column: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pcb-row .hdd-img-name { flex-basis: 100%; }
 .pcb-row .why { grid-column: 2; color: #d70015; font-size: 11.5px; line-height: 1.3; }
 .pcb-row .tag { grid-column: 2; color: #8e8e93; font-size: 11px; }
 .pcb-spec { margin-top: 10px; padding: 10px; border-radius: 12px; background: rgba(0,0,0,.04); line-height: 1.5; }
@@ -85,34 +116,46 @@ html[data-theme=dark] .pcb-foot button.plain { background: rgba(255,255,255,.1) 
 }
 @media (prefers-reduced-motion: reduce) { .pcb { transition: none; } }`;
 
-const LABELS: Record<string, string> = { case: 'Case', board: 'Board', cpu: 'CPU', gpu: 'Video', sound: 'Sound', hdd: 'Hard disk', cdrom: 'CD-ROM' };
-const NULLABLE = new Set<PartKind>(['ram', 'gpu', 'sound', 'hdd', 'cdrom', 'fdd']);
+const LABELS: Record<string, string> = { case: 'Case', board: 'Board', cpu: 'CPU', gpu: 'Video', sound: 'Sound', modem: 'Modem', hdd: 'Hard disk', cdrom: 'CD-ROM' };
+const NULLABLE = new Set<PartKind>(['ram', 'gpu', 'sound', 'modem', 'hdd', 'cdrom', 'fdd']);
 
 const mb = (kb: number) => kb >= 1024 ? `${+(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
 
-export type PcPicker = { open(): void; close(): void; toggle(): void; /** Redraw (the VM started or stopped). */ refresh(): void; readonly isOpen: boolean };
+export type PartsForm = {
+  /** The restart bar, a row per slot and the spec summary, built fresh for the current build. */
+  render(): HTMLElement[];
+  /** The "Floppy images…" button for the panel footer. */
+  floppyButton(): HTMLElement;
+};
 
-/**
- * `vmRunning()` says whether the tower's VM is on (for "Restart to apply"); `restart()` turns it off and on again
- * with the new build.
- */
-export function initPcPicker(opts: { vmRunning: () => boolean; restart: () => void }): PcPicker {
+/** Add the shared .pcb panel styles to the page (once). */
+export function addPcbStyles() {
+  if (document.getElementById('pcb-styles')) return;
   const style = document.createElement('style');
+  style.id = 'pcb-styles';
   style.textContent = CSS;
   document.head.appendChild(style);
-  const root = document.createElement('aside');
-  root.className = 'pcb';
-  root.setAttribute('aria-label', 'Custom PC parts');
-  document.body.appendChild(root);
-  // Clicks and keys in the panel stay out of the scene.
-  root.addEventListener('pointerdown', (e) => e.stopPropagation());
-  root.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); e.stopPropagation(); });
-  let shown = false;
+}
+
+/**
+ * The parts rows of the one build form (setup.ts). `vmRunning()` says whether the tower's VM is on (for "Restart to
+ * apply"); `restart()` turns it off and on again with the new build; `redraw()` re-renders the form (a disk or the
+ * list of floppy images changed).
+ */
+export function createPartsForm(opts: { vmRunning: () => boolean; restart: () => void; redraw: () => void }): PartsForm {
+  addPcbStyles();
   let images: Omit<FloppyImage, 'data'>[] = [];
-  const loadImages = () => void listFloppyImages().then((l) => { images = l.map(({ id, name }) => ({ id, name })); if (shown) render(); });
+  const loadImages = () => void listFloppyImages().then((l) => { images = l.map(({ id, name }) => ({ id, name })); opts.redraw(); });
   loadImages();
   onFloppyImagesChanged(loadImages);
-  onDiskChanged(() => { if (shown) render(); });
+  onDiskChanged(() => opts.redraw());
+  // Hard disk images the app made (library items of kind hdd with a native file): choosable as the PC's disk.
+  let hddImages: { id: string; name: string }[] = [];
+  const loadHdd = () => void library.list().then((l) => {
+    hddImages = l.filter((i) => i.kind === 'hdd' && i.geometry && i.files[0]?.source.type === 'native').map(({ id, name }) => ({ id, name }));
+    opts.redraw();
+  });
+  if (diskImagesAvailable()) { loadHdd(); library.onChange(loadHdd); }
 
   const el = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text = '') => {
     const e = document.createElement(tag);
@@ -121,17 +164,38 @@ export function initPcPicker(opts: { vmRunning: () => boolean; restart: () => vo
     return e;
   };
 
-  function row(build: Build, slot: Slot, label: string, custom: boolean): HTMLElement {
+  function row(build: Build, slot: Slot, label: string): HTMLElement {
     const { kind, index } = slotKind(slot);
     const r = el('div', 'pcb-row');
     const id = `pcb-${slot}`;
     const l = el('label', '', label);
     l.htmlFor = id;
+    // Desktop app: the hard disk is its disk image, not a drive part. Two buttons; a drive is fitted automatically.
+    if (kind === 'hdd' && diskImagesAvailable()) {
+      const box = el('div', 'hdd-img');
+      const cur = hddImages.find((i) => i.id === build.hddImage);
+      const part = findPart('hdd', build.hdd);
+      box.appendChild(el('span', 'hdd-img-name', cur ? cur.name : part ? `Own blank disk (${part.name})` : 'No hard disk'));
+      const mk = el('button', 'plain', 'Create disk image…');
+      mk.addEventListener('click', () => void openNewDiskDialog());
+      const pick = el('button', 'plain', 'Pick from library…');
+      pick.addEventListener('click', () => void openPickDiskDialog(hddImages));
+      box.append(mk, pick);
+      if (build.hdd) {
+        const none = el('button', 'plain', 'Remove');
+        none.addEventListener('click', () => { const b = currentBuild(); b.hdd = null; b.hddImage = null; setBuild(b); });
+        box.appendChild(none);
+      }
+      r.append(l, box);
+      return r;
+    }
     const sel = el('select');
     sel.id = id;
-    sel.disabled = !custom;
     const value = kind === 'ram' ? build.ram[index] ?? null : kind === 'fdd' ? build.fdd[index] : (build as unknown as Record<string, string | null>)[kind];
-    if (NULLABLE.has(kind)) sel.appendChild(new Option('None', ''));
+    // No video card means the board's built-in video, when it has some.
+    const onboard = kind === 'gpu' ? findPart('board', build.board)?.onboardVideo : null;
+    if (NULLABLE.has(kind)) sel.appendChild(new Option(onboard ? `Built-in (${onboard})` : 'None', ''));
+    else if (!value) { const o = new Option('Choose…', ''); o.disabled = true; sel.appendChild(o); }   // a new PC's empty board or CPU
     let current: ReturnType<typeof partOptions>[number] | undefined;
     for (const o of partOptions(build, kind, index)) {
       const tag = o.part.model ? '' : ' · no model yet';
@@ -140,7 +204,9 @@ export function initPcPicker(opts: { vmRunning: () => boolean; restart: () => vo
       opt.title = o.reasons.join('; ');
       // Case, board and CPU stay pickable when they clash (marked ⚠, the problem listed below), or a build could
       // never move from one board family to another; other parts that don't fit can't be picked.
-      const structural = kind === 'case' || kind === 'board' || kind === 'cpu';
+      // A board that doesn't fit the case is never pickable: the case decides the form factor.
+      const wrongForm = kind === 'board' && !boardFitsCase(o.part.id, build.case);
+      const structural = (kind === 'case' || kind === 'board' || kind === 'cpu') && !wrongForm;
       if (!o.ok && structural) opt.text = `⚠ ${opt.text}`;
       opt.disabled = !o.ok && !structural && o.part.id !== value;
       sel.appendChild(opt);
@@ -150,7 +216,7 @@ export function initPcPicker(opts: { vmRunning: () => boolean; restart: () => vo
     sel.addEventListener('change', () => setPart(slot, sel.value || null));
     r.append(l, sel);
     // A floppy drive: which kept image is in it (swapped live while the PC runs).
-    if (kind === 'fdd' && value && custom) {
+    if (kind === 'fdd' && value) {
       const disk = el('select');
       disk.className = 'disk';
       disk.setAttribute('aria-label', `Disk in ${label}`);
@@ -165,39 +231,23 @@ export function initPcPicker(opts: { vmRunning: () => boolean; restart: () => vo
     return r;
   }
 
-  function render() {
-    const build = currentBuild(), mode = buildMode(), custom = mode === 'custom';
-    root.replaceChildren();
-    const head = el('div', 'pcb-head');
-    const x = el('button', 'pcb-x', '×');
-    x.setAttribute('aria-label', 'Close');
-    x.addEventListener('click', close);
-    head.append(el('h2', '', 'Build your PC'), x);
-    const seg = el('div', 'pcb-seg');
-    seg.setAttribute('role', 'group');
-    for (const m of ['stock', 'custom'] as const) {
-      const b = el('button', '', m === 'stock' ? 'Stock' : 'Custom');
-      b.setAttribute('aria-pressed', String(m === mode));
-      b.addEventListener('click', () => setMode(m));
-      seg.appendChild(b);
-    }
-    root.append(head, seg);
+  function render(): HTMLElement[] {
+    const build = currentBuild();
+    const out: HTMLElement[] = [];
     if (opts.vmRunning() && needsRestart()) {
       const bar = el('div', 'pcb-restart');
       const go = el('button', '', 'Restart');
       go.addEventListener('click', () => opts.restart());
       bar.append(el('span', '', 'The PC is running the old parts. Restart to apply.'), go);
-      root.appendChild(bar);
+      out.push(bar);
     }
-    const body = el('div', 'pcb-body');
-    body.appendChild(el('p', 'pcb-note', custom
-      ? 'Pick a part for each slot. Parts that don\'t fit this build are greyed out with the reason.'
-      : 'Stock runs the Vionex as it shipped (Windows 95 on a 486DX4-100). Switch to Custom to choose your own parts.'));
+    out.push(el('h3', '', 'Parts'));
+    out.push(el('p', 'pcb-note', 'Pick a part for each slot. Parts that don\'t fit this build are greyed out with the reason.'));
     const board = findPart('board', build.board);
-    const slots: [Slot, string][] = [['case', 'Case'], ['board', 'Board'], ['cpu', 'CPU']];
+    const slots: [Slot, string][] = [['board', 'Board'], ['cpu', 'CPU']];
     for (let i = 0; i < (board?.ram.slots ?? build.ram.length); i++) slots.push([`ram${i}`, `RAM ${i + 1}`]);
-    slots.push(['gpu', LABELS.gpu], ['sound', LABELS.sound], ['hdd', LABELS.hdd], ['cdrom', LABELS.cdrom], ['fdd0', 'Floppy A:'], ['fdd1', 'Floppy B:']);
-    for (const [slot, label] of slots) body.appendChild(row(build, slot, label, custom));
+    slots.push(['gpu', LABELS.gpu], ['sound', LABELS.sound], ['modem', LABELS.modem], ['hdd', LABELS.hdd], ['cdrom', LABELS.cdrom], ['fdd0', 'Floppy A:'], ['fdd1', 'Floppy B:']);
+    for (const [slot, label] of slots) out.push(row(build, slot, label));
 
     // Spec summary and problems.
     const v = validateBuild(build);
@@ -206,25 +256,22 @@ export function initPcPicker(opts: { vmRunning: () => boolean; restart: () => vo
     const line = (k: string, val: string) => { const p = el('div'); p.append(el('b', '', `${k}: `), document.createTextNode(val)); spec.appendChild(p); };
     line('CPU', cpu?.name ?? 'none');
     line('Memory', mb(memSizeKB(build)));
-    line('Video', gpu?.name ?? 'none');
+    const onboardVideo = findPart('board', build.board)?.onboardVideo;
+    line('Video', gpu?.name ?? (onboardVideo ? `built-in (${onboardVideo})` : 'none'));
     line('Disk', hdd ? `${hdd.name} (${Math.round(hdd.cylinders * hdd.heads * hdd.sectors * 512 / 1048576)} MB)` : 'none');
     const ul = el('ul');
     if (v.ok) spec.appendChild(el('div', 'ok', 'Ready to boot'));
     for (const r of v.reasons) ul.appendChild(el('li', 'bad', r));
     for (const n of v.notes) ul.appendChild(el('li', 'info', n));
     if (ul.childElementCount) spec.appendChild(ul);
-    body.appendChild(spec);
-    root.appendChild(body);
-
-    const foot = el('div', 'pcb-foot');
-    const fl = el('button', 'plain', 'Floppy images…');
-    fl.addEventListener('click', () => void openFloppyImageManager());
-    foot.appendChild(fl);
-    root.appendChild(foot);
+    out.push(spec);
+    return out;
   }
 
-  function open() { render(); shown = true; root.setAttribute('data-show', ''); }
-  function close() { shown = false; root.removeAttribute('data-show'); }
-  onBuildChanged(() => { if (shown) render(); });
-  return { open, close, toggle: () => (shown ? close() : open()), refresh: () => { if (shown) render(); }, get isOpen() { return shown; } };
+  function floppyButton() {
+    const fl = el('button', 'plain', 'Floppy images…');
+    fl.addEventListener('click', () => void openFloppyImageManager());
+    return fl;
+  }
+  return { render, floppyButton };
 }

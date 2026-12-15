@@ -5,7 +5,15 @@
 // Supports GET/HEAD, single Range requests (the disk chunks and models are fetched in pieces),
 // ETag / If-None-Match, and keep-alive. Compression and TLS are left to a proxy (Caddy, nginx) if wanted.
 //
-// usage: computeum-server [--root DIR] [--port N] [--bind ADDR]
+// With --data DIR and --token T (the desktop app does this) it also serves DIR/{disks,media,floppy-writes}/ at /native/:
+// GET/HEAD with Range as above, and PUT to write (Content-Range: bytes a-b/*, or a whole file; X-Size creates or
+// extends a sparse file). Every /native/ request needs the header X-Computeum-Token: T. No CORS there, no caching.
+//
+// usage: computeum-server [--root DIR] [--port N] [--bind ADDR] [--data DIR --token T]
+
+mod isp;
+mod net;
+mod ppp;
 
 use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read, Seek, SeekFrom, Write};
@@ -24,12 +32,16 @@ struct Config {
     dist: PathBuf,
     public: PathBuf,
     vms: PathBuf,
+    data: Option<PathBuf>,
+    token: Option<String>,
 }
 
 fn main() {
     let mut root = PathBuf::from(".");
     let mut port: u16 = 5173;
     let mut bind = String::from("0.0.0.0");
+    let mut data: Option<PathBuf> = None;
+    let mut token: Option<String> = None;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut value = |name: &str| args.next().unwrap_or_else(|| die(&format!("{name} needs a value")));
@@ -37,15 +49,24 @@ fn main() {
             "--root" => root = PathBuf::from(value("--root")),
             "--port" => port = value("--port").parse().unwrap_or_else(|_| die("bad --port")),
             "--bind" => bind = value("--bind"),
-            _ => die(&format!("unknown argument {a}\nusage: computeum-server [--root DIR] [--port N] [--bind ADDR]")),
+            "--data" => data = Some(PathBuf::from(value("--data"))),
+            "--token" => token = Some(value("--token")),
+            _ => die(&format!("unknown argument {a}\nusage: computeum-server [--root DIR] [--port N] [--bind ADDR] [--data DIR --token T]")),
         }
     }
-    let cfg = Arc::new(Config { dist: root.join("dist"), public: root.join("public"), vms: root.join("vms") });
+    let cfg = Arc::new(Config { dist: root.join("dist"), public: root.join("public"), vms: root.join("vms"), data, token });
+    if cfg.data.is_some() != cfg.token.is_some() {
+        die("--data and --token go together");
+    }
     if !cfg.dist.join("index.html").is_file() {
         die(&format!("{} has no index.html: run ./build.sh first", cfg.dist.display()));
     }
     let listener = TcpListener::bind((bind.as_str(), port)).unwrap_or_else(|e| die(&format!("cannot listen on {bind}:{port}: {e}")));
     println!("serving {} on http://{bind}:{port}/", root.display());
+    // The desktop app: the museum ISP that the PCs' modems dial (isp.rs).
+    if cfg.data.is_some() {
+        isp::start();
+    }
     for stream in listener.incoming().flatten() {
         let cfg = Arc::clone(&cfg);
         thread::spawn(move || {
@@ -66,6 +87,10 @@ struct Request {
     range: Option<String>,
     if_none_match: Option<String>,
     keep_alive: bool,
+    content_length: u64,
+    content_range: Option<String>,
+    token: Option<String>,
+    x_size: Option<u64>,
 }
 
 /// Reads one line of at most MAX_LINE bytes; None at end of stream.
@@ -101,6 +126,10 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> io::Result<Option<Request>
         range: None,
         if_none_match: None,
         keep_alive: version == "HTTP/1.1",
+        content_length: 0,
+        content_range: None,
+        token: None,
+        x_size: None,
     };
     let (p, q) = target.split_once('?').unwrap_or((target, ""));
     req.path = p.to_string();
@@ -116,6 +145,10 @@ fn read_request(reader: &mut BufReader<TcpStream>) -> io::Result<Option<Request>
             match name.to_ascii_lowercase().as_str() {
                 "range" => req.range = Some(value.to_string()),
                 "if-none-match" => req.if_none_match = Some(value.to_string()),
+                "content-length" => req.content_length = value.parse().unwrap_or(0),
+                "content-range" => req.content_range = Some(value.to_string()),
+                "x-computeum-token" => req.token = Some(value.to_string()),
+                "x-size" => req.x_size = value.parse().ok(),
                 "connection" => {
                     let v = value.to_ascii_lowercase();
                     if v.contains("close") {
@@ -137,8 +170,15 @@ fn handle(stream: TcpStream, cfg: &Config) -> io::Result<()> {
     let mut out = stream.try_clone()?;
     let mut reader = BufReader::new(stream);
     while let Some(req) = read_request(&mut reader)? {
-        respond(&mut out, cfg, &req)?;
-        if !req.keep_alive {
+        let keep = if req.path.starts_with("/native/net/") {
+            native_net(&mut reader, &mut out, cfg, &req)?
+        } else if req.method == "PUT" && req.path.starts_with("/native/") {
+            native_put(&mut reader, &mut out, cfg, &req)?
+        } else {
+            respond(&mut out, cfg, &req)?;
+            req.keep_alive && req.content_length == 0 // an unread body would be taken for the next request
+        };
+        if !keep {
             break;
         }
     }
@@ -178,6 +218,9 @@ fn resolve(base: &Path, rel: &str) -> Option<PathBuf> {
 }
 
 fn cache_control(path: &str, query: &str) -> &'static str {
+    if path.starts_with("/native/") {
+        return "no-store"; // files the app writes in place
+    }
     if path.starts_with("/vms/") {
         // Chunks are named by content hash and never change; the manifest and NVRAM may.
         return if path.ends_with(".chunk") { IMMUTABLE } else { REVALIDATE };
@@ -234,7 +277,13 @@ fn respond(out: &mut TcpStream, cfg: &Config, req: &Request) -> io::Result<()> {
     };
     let rel = if url_path == "/" { "/index.html" } else { url_path.as_str() };
 
-    let file_path = if let Some(rest) = rel.strip_prefix("/vms/") {
+    let native = url_path.starts_with("/native/");
+    let file_path = if native {
+        if !native_authorized(cfg, req) {
+            return native_simple(out, req, 401, "Unauthorized");
+        }
+        native_path(cfg, &url_path["/native/".len()..]).filter(|p| p.is_file())
+    } else if let Some(rest) = rel.strip_prefix("/vms/") {
         resolve(&cfg.vms, rest).filter(|p| p.is_file())
     } else {
         resolve(&cfg.dist, rel)
@@ -256,14 +305,15 @@ fn respond(out: &mut TcpStream, cfg: &Config, req: &Request) -> io::Result<()> {
     let common = format!(
         "Cross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n\
          X-Content-Type-Options: nosniff\r\nAccept-Ranges: bytes\r\nCache-Control: {}\r\nETag: {}\r\n\
-         Content-Type: {}\r\nConnection: {}\r\n{CORS}",
+         Content-Type: {}\r\nConnection: {}\r\n{}",
         cache_control(&url_path, &req.query),
         etag,
         content_type(&file_path),
         if req.keep_alive { "keep-alive" } else { "close" },
+        if native { "" } else { CORS },
     );
 
-    if let Some(inm) = &req.if_none_match {
+    if let (false, Some(inm)) = (native, &req.if_none_match) {
         if inm.split(',').any(|t| t.trim() == etag || t.trim() == "*") {
             return out.write_all(format!("HTTP/1.1 304 Not Modified\r\n{common}\r\n").as_bytes());
         }
@@ -328,4 +378,141 @@ fn simple(out: &mut TcpStream, req: &Request, code: u16, text: &str, extra: &str
         )
         .as_bytes(),
     )
+}
+
+// ---- /native/: the desktop app's data folder -------------------------------------------------------------------
+
+/// The areas of the data folder the page may reach.
+const NATIVE_AREAS: [&str; 3] = ["disks", "media", "floppy-writes"];
+/// The most one PUT may carry (the page writes in chunks well under this).
+const MAX_PUT: u64 = 16 * 1024 * 1024;
+
+fn native_authorized(cfg: &Config, req: &Request) -> bool {
+    match (&cfg.token, &req.token) {
+        (Some(want), Some(got)) => want.len() == got.len() && want.bytes().zip(got.bytes()).fold(0, |d, (a, b)| d | (a ^ b)) == 0,
+        _ => false,
+    }
+}
+
+/// <data>/<area>/<rest> for /native/<area>/<rest>; None for an unknown area, no file name, or a path leaving the area.
+fn native_path(cfg: &Config, rest: &str) -> Option<PathBuf> {
+    let data = cfg.data.as_ref()?;
+    let (area, file) = rest.split_once('/')?;
+    if !NATIVE_AREAS.contains(&area) || file.trim_matches('/').is_empty() {
+        return None;
+    }
+    resolve(&data.join(area), file)
+}
+
+/// A bare reply on a /native/ route: no CORS, and a closed connection when a body may be unread.
+fn native_simple(out: &mut TcpStream, req: &Request, code: u16, text: &str) -> io::Result<()> {
+    let body = format!("{code} {text}\n");
+    out.write_all(
+        format!(
+            "HTTP/1.1 {code} {text}\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n\
+             Cache-Control: no-store\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: {}\r\n\r\n{body}",
+            body.len(),
+            if req.keep_alive && req.content_length == 0 { "keep-alive" } else { "close" },
+        )
+        .as_bytes(),
+    )
+}
+
+/// /native/net/<op>: sockets for the modem (net.rs). The body (a send) is read here; returns whether the connection can be kept.
+fn native_net(reader: &mut BufReader<TcpStream>, out: &mut TcpStream, cfg: &Config, req: &Request) -> io::Result<bool> {
+    const MAX_NET_BODY: u64 = 1024 * 1024;
+    if req.content_length > MAX_NET_BODY || !native_authorized(cfg, req) {
+        let close = Request { keep_alive: false, content_length: 1, ..clone_head(req) };
+        native_simple(out, &close, if req.content_length > MAX_NET_BODY { 413 } else { 401 }, if req.content_length > MAX_NET_BODY { "Payload Too Large" } else { "Unauthorized" })?;
+        return Ok(false);
+    }
+    let mut body = vec![0u8; req.content_length as usize];
+    reader.read_exact(&mut body)?;
+    let op = req.path["/native/net/".len()..].trim_matches('/');
+    net::handle(out, op, &req.query, &body, req.keep_alive)?;
+    Ok(req.keep_alive)
+}
+
+/// `bytes a-b/*` (or `/total`) as (a, b).
+fn parse_content_range(h: &str) -> Option<(u64, u64)> {
+    let (range, _) = h.strip_prefix("bytes ")?.split_once('/')?;
+    let (a, b) = range.split_once('-')?;
+    let (a, b) = (a.parse::<u64>().ok()?, b.parse::<u64>().ok()?);
+    (a <= b).then_some((a, b))
+}
+
+/// PUT /native/<area>/<file>. Returns whether the connection can be kept.
+/// With Content-Range the body is written at that offset (the file grows, sparse, as needed); without it the body
+/// replaces the file. X-Size creates the file or grows it to that size (never shrinks it). Replies 204 with the size.
+fn native_put(reader: &mut BufReader<TcpStream>, out: &mut TcpStream, cfg: &Config, req: &Request) -> io::Result<bool> {
+    // Refusals leave the body unread, so they close the connection.
+    let refuse = |out: &mut TcpStream, code: u16, text: &str| -> io::Result<bool> {
+        let close = Request { keep_alive: false, ..clone_head(req) };
+        native_simple(out, &close, code, text)?;
+        Ok(false)
+    };
+    if !native_authorized(cfg, req) {
+        return refuse(out, 401, "Unauthorized");
+    }
+    let Some(path) = percent_decode(&req.path).and_then(|p| native_path(cfg, &p["/native/".len()..])) else {
+        return refuse(out, 404, "Not Found");
+    };
+    if req.content_length > MAX_PUT {
+        return refuse(out, 413, "Payload Too Large");
+    }
+    let at = match req.content_range.as_deref().map(parse_content_range) {
+        None => None,
+        Some(Some((a, b))) if b - a + 1 == req.content_length => Some(a),
+        Some(_) => return refuse(out, 400, "Bad Content-Range"),
+    };
+    if path.is_dir() {
+        return refuse(out, 400, "Is a directory");
+    }
+    if let Some(dir) = path.parent() {
+        if std::fs::create_dir_all(dir).is_err() {
+            return refuse(out, 500, "Cannot create folder");
+        }
+    }
+    let mut file = match std::fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path) {
+        Ok(f) => f,
+        Err(_) => return refuse(out, 500, "Cannot open file"),
+    };
+    if at.is_none() && (req.content_length > 0 || req.x_size.is_none()) {
+        file.set_len(0)?; // a whole-file PUT replaces the file
+    }
+    file.seek(SeekFrom::Start(at.unwrap_or(0)))?;
+    let n = io::copy(&mut reader.by_ref().take(req.content_length), &mut file)?;
+    if n != req.content_length {
+        return Ok(false); // the client went away mid-body
+    }
+    if let Some(size) = req.x_size {
+        if file.metadata()?.len() < size {
+            file.set_len(size)?;
+        }
+    }
+    let size = file.metadata()?.len();
+    out.write_all(
+        format!(
+            "HTTP/1.1 204 No Content\r\nCross-Origin-Opener-Policy: same-origin\r\nCross-Origin-Embedder-Policy: require-corp\r\n\
+             Cache-Control: no-store\r\nX-Size: {size}\r\nContent-Length: 0\r\nConnection: {}\r\n\r\n",
+            if req.keep_alive { "keep-alive" } else { "close" },
+        )
+        .as_bytes(),
+    )?;
+    Ok(req.keep_alive)
+}
+
+fn clone_head(req: &Request) -> Request {
+    Request {
+        method: req.method.clone(),
+        path: req.path.clone(),
+        query: req.query.clone(),
+        range: None,
+        if_none_match: None,
+        keep_alive: req.keep_alive,
+        content_length: req.content_length,
+        content_range: None,
+        token: None,
+        x_size: None,
+    }
 }

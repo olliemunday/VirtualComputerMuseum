@@ -12,8 +12,8 @@ export interface PartFile { path: string; file: string; source: string }
 // A device's own config section, written as `[section]` then `key = value` in this order.
 export interface DeviceSection { section: string; keys: Record<string, string | number> }
 
-export type FormFactor = 'babyat' | 'atx' | 'pc5150' | 'deskpro386';
-export type Bus = 'isa8' | 'isa16' | 'vlb' | 'pci';
+export type FormFactor = 'babyat' | 'atx';
+export type Bus = 'isa8' | 'isa16' | 'vlb' | 'pci' | 'agp';
 export type BaySize = '35' | '525';
 
 export interface CasePart {
@@ -21,12 +21,15 @@ export interface CasePart {
   formFactors: FormFactor[];
   boardMount: string | null;            // empty the board attaches to
   bays: { id: string; size: BaySize; mount: string | null; blank: string | null }[];   // blank: cover hidden when a drive is fitted
+  hddMount?: string | null;             // the case's own internal hard disk bay; without one the drive takes a free front bay
   openings: { n: number; nodes: string[] }[];   // rear slot openings; nodes are the bracket objects a card replaces
   // Openings whose blank bracket is modelled as a card's (a VGA connector, a sound card's jacks): `nodes` are the
   // connectors on it. A card of that kind prefers the opening (compat.ts assignSlots); with no model it keeps the
   // modelled bracket as its own, with a model it replaces bracket and connectors; with no such card there the
   // connectors are hidden and the bracket is a plain blank (assemble.ts).
-  standIns: { opening: number; kind: 'gpu' | 'sound'; nodes: string[] }[];
+  standIns: { opening: number; kind: CardKind; nodes: string[] }[];
+  // How its cover comes off (case-cover.ts CaseCoverSpec); without one, the machine entry's cover is used.
+  cover?: { node: string; screws?: string[]; aside?: [number, number, number]; slide?: number; turn?: number; alsoOpens?: string[] };
 }
 
 export interface BoardSlot {
@@ -53,6 +56,7 @@ export interface BoardPart {
   dynarec: boolean;                     // whether the browser build's dynarec may be used on this board
   dynarecNote?: string;
   ide: boolean;                         // onboard IDE (MACHINE_IDE_DUAL); without it no hard disk can be fitted
+  onboardVideo?: string | null;         // built-in video's name (MACHINE_VIDEO; gfxcard = internal), used with no card
   hddBios: { lba: boolean; int13ext: boolean };   // lba false: 1024 cylinders / 504 MB; int13ext false: 8.4 GB
   input: { keyboard_type: string; mouse_type: string };
 }
@@ -78,6 +82,12 @@ export interface GpuPart {
   roms: PartFile[];
 }
 
+export type CardKind = 'gpu' | 'sound' | 'modem';
+export const CARD_KINDS: CardKind[] = ['gpu', 'sound', 'modem'];
+
+// A modem card: a Hayes modem (86Box char_modem) on serial port `com`. Its PPP/TCP side is the host's job (desktop app).
+export interface ModemPart { id: string; name: string; model: string | null; bus: Bus; com: number }
+
 export interface SoundPart { id: string; name: string; model: string | null; bus: Bus; sndcard: string }
 
 export interface HddPart {
@@ -92,7 +102,7 @@ export interface CdromPart { id: string; name: string; model: string | null; typ
 
 export interface Catalog {
   case: CasePart[]; board: BoardPart[]; cpu: CpuPart[]; ram: RamPart[];
-  gpu: GpuPart[]; sound: SoundPart[]; hdd: HddPart[]; fdd: FddPart[]; cdrom: CdromPart[];
+  gpu: GpuPart[]; sound: SoundPart[]; modem: ModemPart[]; hdd: HddPart[]; fdd: FddPart[]; cdrom: CdromPart[];
 }
 
 export type PartKind = keyof Catalog;
@@ -107,7 +117,10 @@ export interface Build {
   ram: (string | null)[];
   gpu: string | null;
   sound: string | null;
+  modem?: string | null;               // absent in builds saved before modems existed
   hdd: string | null;
+  /** Library disk image (media item id, kind hdd, made by the app) used as the hard disk; null = the PC's own blank disk. */
+  hddImage?: string | null;
   cdrom: string | null;
   fdd: [string | null, string | null];
 }
@@ -117,6 +130,11 @@ export const catalog = catalogJson as unknown as Catalog;
 export function findPart<K extends PartKind>(kind: K, id: string | null | undefined): PartOf<K> | undefined {
   if (!id) return undefined;
   return (catalog[kind] as PartOf<K>[]).find((p) => p.id === id);
+}
+
+/** The part in a card slot (video, sound or modem), whatever its kind. */
+export function cardPart(build: Build, kind: CardKind): { id: string; name: string; model: string | null; bus: Bus } | undefined {
+  return findPart(kind, build[kind] ?? null) as { id: string; name: string; model: string | null; bus: Bus } | undefined;
 }
 
 export function getPart<K extends PartKind>(kind: K, id: string): PartOf<K> {

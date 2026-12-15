@@ -1,0 +1,1619 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 814969b..355d9f8 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -289,24 +289,18 @@ hostcall = ["dep:iris-hostcall"]
+ hostgl = ["hostcall", "dep:iris-hostgl"]
+ 
+ [dependencies]
++gdbstub = { version = "0.7", features = ["std"] }
++gdbstub_arch = "0.3"
+ clap = { version = "4", features = ["derive"] }
+ log = "0.4"
+ env_logger = "0.11"
+-winit = "0.30"
+-glutin = "0.32"
+-glutin-winit = "0.5"
+-glow = "0.17"
+-raw-window-handle = "0.6"
+ rtrb = "0.4"
+-socket2 = { version = "0.6", features = ["all"] }
+ # The NAT engine's wait for guest frames and host sockets together
+ # (src/net/wake.rs): epoll, kqueue or IOCP.
+-polling = "3"
+ crossbeam-utils = "0.8"
+ crossbeam-queue = "0.3"
+ bitfield = "0.19"
+ # Host sound: our own crate, in this tree with a workspace of its own.
+-iris-audio = { path = "iris-audio" }
+ serde = { version = "1.0.228", features = ["derive"] }
+ serde_json = "1.0"
+ toml = "1.0.3"
+@@ -324,9 +318,6 @@ spin = "0.9"
+ fearless_simd = "0.4.1"
+ # rfd >= 0.16 dropped the async-std/tokio runtime features: `xdg-portal` now
+ # pulls its own `pollster` executor to block on the portal's async D-Bus calls.
+-rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
+-gdbstub = { version = "0.7", features = ["std"] }
+-gdbstub_arch = "0.3"
+ cranelift-codegen    = { version = "0.134", optional = true }
+ cranelift-frontend   = { version = "0.134", optional = true }
+ cranelift-jit        = { version = "0.134", optional = true }
+@@ -341,10 +332,7 @@ wgpu = { version = "30", optional = true }
+ # The wgpu feature's host-memory buffers (src/wgpu/host.rs): Vulkan memory
+ # chosen by type, which wgpu itself does not offer. The version wgpu-hal uses.
+ ash = { version = "0.38", optional = true }
+-libchdman-rs = { version = "0.289.2", features = ["prebuilt"] }
+ pcap = { version = "2", optional = true }
+-shared_memory = { package = "shared_memory_extended", version = "0.13" }
+-raw_sync      = { version = "0.1" }
+ iris-hostcall = { path = "iris-hostcall", optional = true }
+ iris-hostgl = { path = "iris-hostgl", optional = true }
+ # JUnit reports from `iris-bench run --junit` and the bare-metal suite tests,
+@@ -354,6 +342,30 @@ junit-report = "0.9"
+ rustyline = { version = "19", optional = true, default-features = false }
+ # `http-media`'s client: ring-backed rustls with the bundled Mozilla roots, no gzip.
+ ureq = { version = "3.5", optional = true, default-features = false, features = ["rustls"] }
++# Host-only dependencies: not built for wasm (the browser port, emulators/sgi/vm).
++[target.'cfg(not(target_family = "wasm"))'.dependencies]
++winit = "0.30"
++glutin = "0.32"
++glutin-winit = "0.5"
++glow = "0.17"
++raw-window-handle = "0.6"
++socket2 = { version = "0.6", features = ["all"] }
++polling = "3"
++iris-audio = { path = "iris-audio" }
++rfd = { version = "0.17", default-features = false, features = ["xdg-portal"] }
++libchdman-rs = { version = "0.289.2", features = ["prebuilt"] }
++shared_memory = { package = "shared_memory_extended", version = "0.13" }
++raw_sync      = { version = "0.1" }
++
++[target.'cfg(target_family = "wasm")'.dependencies]
++winit-wasm-shim = { path = "third_party/winit-wasm-shim" }
++glow-wasm-shim = { path = "third_party/glow-wasm-shim" }
++iris-audio = { path = "iris-audio", default-features = false }
++# The atomics-based thread parker; the default wasm one cannot block, so every lock panics.
++parking_lot_core = { version = "0.9", features = ["nightly"] }
++shared-memory-wasm-shim = { path = "third_party/shared-memory-wasm-shim" }
++raw-sync-wasm-shim = { path = "third_party/raw-sync-wasm-shim" }
++
+ [target.'cfg(target_os = "macos")'.dependencies]
+ nokhwa = { version = "0.10", features = ["input-avfoundation"] }
+ 
+diff --git a/src/block_node.rs b/src/block_node.rs
+index c18430a..d82d0c4 100644
+--- a/src/block_node.rs
++++ b/src/block_node.rs
+@@ -1413,6 +1413,11 @@ pub fn open_image(
+     overlay_path: Option<&str>,
+ ) -> io::Result<Box<dyn BlockNode>> {
+     let cdrom = kind == ImageKind::Cdrom;
++    // wasm: the host page serves images named `host:N`; there is no filesystem.
++    #[cfg(target_family = "wasm")]
++    if let Some(id) = crate::wasm_host::host_disk_id(path) {
++        return Ok(Box::new(crate::wasm_host::HostDisk::open(id)?));
++    }
+     if crate::http_disk::is_url(path) {
+         return if cdrom {
+             crate::http_disk::open(path)
+diff --git a/src/chd_disk_wasm.rs b/src/chd_disk_wasm.rs
+new file mode 100644
+index 0000000..28e4cda
+--- /dev/null
++++ b/src/chd_disk_wasm.rs
+@@ -0,0 +1,80 @@
++//! CHD support is native-only: `libchdman-rs` is a prebuilt C++ library. The browser build
++//! keeps the same names so `block_node` and `scsi` compile, and every CHD open fails.
++
++use std::fs::File;
++use std::io;
++use std::path::{Path, PathBuf};
++use std::sync::Arc;
++
++fn unsupported() -> io::Error {
++    io::Error::new(io::ErrorKind::Unsupported, "CHD images are not supported in the wasm build; use a raw image")
++}
++
++pub struct ChdFile;
++
++impl ChdFile {
++    pub fn sync(&self, _all: bool) -> io::Result<()> { Ok(()) }
++    pub fn holds_map_entries(&self) -> bool { false }
++}
++
++pub struct ChdHd;
++
++impl ChdHd {
++    pub fn open(_path: &str, _cow: bool) -> io::Result<Self> { Err(unsupported()) }
++    pub fn file(&self) -> Arc<ChdFile> { Arc::new(ChdFile) }
++    pub fn pending_sync(&self) -> Option<(PathBuf, PathBuf)> { None }
++    pub fn base_path(&self) -> &Path { Path::new("") }
++    pub fn is_cow(&self) -> bool { false }
++    pub fn overlay_paths(&self) -> Option<(PathBuf, PathBuf)> { None }
++    pub fn diff_dirty(&self) -> bool { false }
++    pub fn size(&self) -> u64 { 0 }
++    pub fn sector_size(&self) -> u32 { 512 }
++    pub fn read_blocks(&mut self, _lba: u64, _count: usize, _block_size: u64) -> io::Result<Vec<u8>> { Err(unsupported()) }
++    pub fn write_sectors(&mut self, _lba: u64, _data: &[u8]) -> io::Result<()> { Err(unsupported()) }
++}
++
++pub struct ChdCd;
++
++impl ChdCd {
++    pub fn open(_path: &str) -> io::Result<Self> { Err(unsupported()) }
++    pub fn size(&self) -> u64 { 0 }
++    pub fn read_blocks(&mut self, _lba: u64, _count: usize, _block_size: u64) -> io::Result<Vec<u8>> { Err(unsupported()) }
++    pub fn read_at(&mut self, _offset: u64, _buf: &mut [u8]) -> io::Result<()> { Err(unsupported()) }
++}
++
++pub fn flatten_diff(
++    _base: &Path,
++    _diff: &Path,
++    _progress: &mut dyn FnMut(f32),
++    _cancel: &dyn Fn() -> bool,
++) -> io::Result<()> {
++    Err(unsupported())
++}
++
++pub fn diff_path_for(parent: &Path) -> PathBuf {
++    let mut s = parent.as_os_str().to_owned();
++    s.push(".diff.chd");
++    PathBuf::from(s)
++}
++
++pub fn is_chd(path: &str) -> bool {
++    Path::new(path).extension().and_then(|e| e.to_str()).map(|e| e.eq_ignore_ascii_case("chd")).unwrap_or(false)
++}
++
++pub(crate) fn read_at(f: &File, buf: &mut [u8], offset: u64) -> io::Result<usize> {
++    std::os::wasi::fs::FileExt::read_at(f, buf, offset)
++}
++
++pub(crate) fn write_all_at(f: &File, mut buf: &[u8], mut offset: u64) -> io::Result<()> {
++    while !buf.is_empty() {
++        let n = std::os::wasi::fs::FileExt::write_at(f, buf, offset)?;
++        if n == 0 {
++            return Err(io::ErrorKind::WriteZero.into());
++        }
++        buf = &buf[n..];
++        offset += n as u64;
++    }
++    Ok(())
++}
++
++pub(crate) fn fsync_dir(_dir: Option<&Path>) -> io::Result<()> { Ok(()) }
+diff --git a/src/config.rs b/src/config.rs
+index 681384b..22a25d6 100644
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -202,7 +202,7 @@ impl ScsiDeviceConfig {
+                 .map_err(|before| before.duration());
+             Self::ci_run_tag(std::process::id(), started)
+         });
+-        let path = std::env::temp_dir().join(format!("iris-ci-{run}-scsi{id}.overlay"));
++        let path = host_temp_dir().join(format!("iris-ci-{run}-scsi{id}.overlay"));
+         std::path::absolute(&path).unwrap_or(path).to_string_lossy().into_owned()
+     }
+ 
+@@ -2789,13 +2789,21 @@ pub struct MachineConfig {
+ 
+ fn default_scsi_deferred_int() -> bool { true }
+ 
++/// `std::env::temp_dir`, except on wasm, where std has none and panics.
++pub fn host_temp_dir() -> std::path::PathBuf {
++    #[cfg(target_family = "wasm")]
++    { std::path::PathBuf::from("/tmp") }
++    #[cfg(not(target_family = "wasm"))]
++    { std::env::temp_dir() }
++}
++
+ /// The CI control socket when none is configured, for iris and iris-ci
+ /// alike: `iris.sock` in the host's temporary directory (`$TMPDIR`, or
+ /// `/tmp` when it is unset). On Windows, which takes a TCP address here,
+ /// a loopback port.
+ #[cfg(not(windows))]
+ pub fn default_ci_socket() -> String {
+-    ci_socket_in(&std::env::temp_dir())
++    ci_socket_in(&host_temp_dir())
+ }
+ #[cfg(windows)]
+ pub fn default_ci_socket() -> String { "127.0.0.1:19851".to_string() }
+diff --git a/src/dev/camera.rs b/src/dev/camera.rs
+index dd58697..74d471f 100644
+--- a/src/dev/camera.rs
++++ b/src/dev/camera.rs
+@@ -26,9 +26,12 @@ use crate::video_source::{Field, FieldParity, VideoSource, VideoStandard};
+ #[cfg(target_os = "linux")]
+ #[path = "camera_v4l.rs"]
+ mod backend;
+-#[cfg(not(target_os = "linux"))]
++#[cfg(all(not(target_os = "linux"), not(target_family = "wasm")))]
+ #[path = "camera_nokhwa.rs"]
+ mod backend;
++#[cfg(target_family = "wasm")]
++#[path = "camera_wasm.rs"]
++mod backend;
+ 
+ // ─── Shared frame slot ───────────────────────────────────────────────────────
+ 
+diff --git a/src/dev/camera_wasm.rs b/src/dev/camera_wasm.rs
+new file mode 100644
+index 0000000..275bd35
+--- /dev/null
++++ b/src/dev/camera_wasm.rs
+@@ -0,0 +1,16 @@
++//! No camera in the browser build: the capture thread idles until it is told to stop.
++
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::Arc;
++use std::time::Duration;
++
++use parking_lot::Mutex;
++
++use super::Shared;
++
++pub(super) fn capture_loop(_shared: Arc<Mutex<Shared>>, _frame_w: u32, _frame_h: u32,
++                            _camera_index: u32, running: Arc<AtomicBool>) {
++    while running.load(Ordering::Relaxed) {
++        std::thread::sleep(Duration::from_millis(100));
++    }
++}
+diff --git a/src/dev/prom_image.rs b/src/dev/prom_image.rs
+index 858ed71..b88e2f2 100644
+--- a/src/dev/prom_image.rs
++++ b/src/dev/prom_image.rs
+@@ -76,6 +76,12 @@ pub fn is_embedded_keyword(prom: &str) -> bool {
+ /// left at its default, `prom.bin` or the file name the machine's releases shipped
+ /// under if one is in the working directory; else the PROM built into iris.
+ pub fn resolve(profile: crate::config::MachineProfile, prom: &str, payload_limit: usize) -> Result<Loaded, String> {
++    // wasm: the host page hands the PROM in as bytes (`wasm_host::set_prom`).
++    #[cfg(target_family = "wasm")]
++    if let Some(bytes) = crate::wasm_host::prom() {
++        let bytes = decode(&bytes, payload_limit).map_err(|e| format!("PROM image: {e}"))?;
++        return Ok(Loaded { bytes, source: None });
++    }
+     let implicit: Vec<&str> = std::iter::once(crate::config::DEFAULT_PROM).chain(profile.release_prom_file()).collect();
+     resolve_with(profile.embedded_prom(), prom, &implicit, payload_limit)
+ }
+diff --git a/src/lib.rs b/src/lib.rs
+index 4ccc2cb..56f5d13 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -1,6 +1,17 @@
+ #![allow(dead_code, unused_variables, unused_imports)]
+ // `regs!` recurses once per constant, and the Hub register file has 133.
+ #![recursion_limit = "256"]
++#![cfg_attr(target_family = "wasm", feature(wasi_ext))]
++
++// Browser build: `winit` is replaced by a crate holding only its physical-key enum.
++#[cfg(target_family = "wasm")]
++extern crate winit_wasm_shim as winit;
++#[cfg(target_family = "wasm")]
++extern crate glow_wasm_shim as glow;
++#[cfg(target_family = "wasm")]
++extern crate shared_memory_wasm_shim as shared_memory;
++#[cfg(target_family = "wasm")]
++extern crate raw_sync_wasm_shim as raw_sync;
+ 
+ #[cfg(all(feature = "lightning", feature = "developer"))]
+ compile_error!(
+@@ -169,6 +180,8 @@ pub mod ppmem;
+ pub mod memory_map;
+ pub mod machine;
+ pub mod workstation;
++#[cfg(target_family = "wasm")]
++pub mod wasm_host;
+ /// The SGI O2 (IP32): its bus and devices -- see `docs/o2-ip32.md` (and, for how it was built, `clanker/devices/ip32-o2-bringup-log.md`).
+ /// Not yet wired into `Physical`; `ip32_machine` drives the CPU against it.
+ pub mod ip32;
+@@ -207,6 +220,10 @@ pub mod bench_runner;
+ pub mod junit;
+ pub mod guest_steps;
+ pub mod cow_disk;
++#[cfg(not(target_family = "wasm"))]
++pub mod chd_disk;
++#[cfg(target_family = "wasm")]
++#[path = "chd_disk_wasm.rs"]
+ pub mod chd_disk;
+ pub mod block_node;
+ pub mod http_disk;
+@@ -216,6 +233,7 @@ pub mod irq;
+ pub mod host_audio;
+ pub mod pci;
+ pub mod xtalk;
++#[cfg(not(target_family = "wasm"))]
+ pub mod ui;
+ pub mod cpu;
+ pub mod dev;
+@@ -229,7 +247,9 @@ pub mod hostinput;
+ pub mod keysym;
+ pub mod vnc;
+ pub mod compositor;
++#[cfg(not(target_family = "wasm"))]
+ pub mod gl_compositor;
++#[cfg(not(target_family = "wasm"))]
+ pub mod headless_gl;
+ pub mod debug_overlay;
+ pub mod disp;
+diff --git a/src/net/engine_wasm.rs b/src/net/engine_wasm.rs
+new file mode 100644
+index 0000000..7fb3ac4
+--- /dev/null
++++ b/src/net/engine_wasm.rs
+@@ -0,0 +1,40 @@
++//! The browser build has no host sockets, so the NAT gateway is a stand-in that accepts the
++//! guest's frames and drops them: the guest sees a network card with nothing on the wire.
++
++use std::sync::atomic::{AtomicBool, Ordering};
++use std::sync::Arc;
++use std::time::Duration;
++
++use super::wake::Wake;
++use super::{GatewayConfig, NatControl, NetBackend};
++
++pub struct NatEngine {
++    tx_cons: rtrb::Consumer<Vec<u8>>,
++    tx_wake: Arc<Wake>,
++    running: Arc<AtomicBool>,
++}
++
++impl NatEngine {
++    pub fn new(_config: GatewayConfig,
++               tx_cons: rtrb::Consumer<Vec<u8>>,
++               _rx_prod: rtrb::Producer<Vec<u8>>,
++               _rx_wake: Arc<Wake>,
++               tx_wake: Arc<Wake>,
++               running: Arc<AtomicBool>,
++               _ctl: Arc<NatControl>) -> Self {
++        Self { tx_cons, tx_wake, running }
++    }
++
++    pub fn run(&mut self) {
++        while self.running.load(Ordering::Relaxed) {
++            self.tx_wake.wait(Duration::from_millis(200));
++            while self.tx_cons.pop().is_ok() {}
++        }
++    }
++}
++
++impl NetBackend for NatEngine {
++    fn run(&mut self) {
++        NatEngine::run(self)
++    }
++}
+diff --git a/src/net/mod.rs b/src/net/mod.rs
+index f3c2b07..59a5242 100644
+--- a/src/net/mod.rs
++++ b/src/net/mod.rs
+@@ -31,24 +31,38 @@
+ //!   stream.rs    a private segment over QEMU's `-netdev stream` framing
+ //!   telnet.rs    telnet option negotiation for the monitor/serial consoles
+ 
++#[cfg(not(target_family = "wasm"))]
+ mod engine;
++#[cfg(target_family = "wasm")]
++#[path = "engine_wasm.rs"]
++mod engine;
++#[cfg(not(target_family = "wasm"))]
+ mod fwd;
+ mod frag;
++#[cfg(not(target_family = "wasm"))]
+ mod host_dns;
+ mod link;
++#[cfg(not(target_family = "wasm"))]
+ mod nat_icmp;
++#[cfg(not(target_family = "wasm"))]
+ mod nat_tcp;
++#[cfg(not(target_family = "wasm"))]
+ mod nat_udp;
++#[cfg(not(target_family = "wasm"))]
+ #[cfg_attr(not(feature = "pcap"), allow(dead_code))]
+ mod nfs_pcap;
+ #[cfg(feature = "pcap")]
+ pub mod net_pcap;
+ pub mod nfsudp;
+ pub mod packet;
++#[cfg(not(target_family = "wasm"))]
+ mod portmap;
++#[cfg(not(target_family = "wasm"))]
+ mod rsh;
++#[cfg(not(target_family = "wasm"))]
+ mod services;
+ pub mod stream;
++#[cfg(not(target_family = "wasm"))]
+ mod tcp;
+ pub mod wake;
+ pub mod telnet;
+diff --git a/src/net/stream.rs b/src/net/stream.rs
+index 7e6df31..f6c5d99 100644
+--- a/src/net/stream.rs
++++ b/src/net/stream.rs
+@@ -120,6 +120,7 @@ impl std::fmt::Display for StreamEndpoint {
+ /// A TCP read half that waits for the socket to be readable instead of
+ /// relying on a receive timeout: a read that finds nothing within
+ /// [`IO_TICK`] fails with `TimedOut` without having touched the socket.
++#[cfg(not(target_family = "wasm"))]
+ #[cfg_attr(not(windows), allow(dead_code))]
+ struct PolledRead {
+     sock: TcpStream,
+@@ -127,6 +128,7 @@ struct PolledRead {
+     events: polling::Events,
+ }
+ 
++#[cfg(not(target_family = "wasm"))]
+ #[cfg_attr(not(windows), allow(dead_code))]
+ impl PolledRead {
+     fn new(sock: TcpStream) -> io::Result<Self> {
+@@ -137,6 +139,7 @@ impl PolledRead {
+     }
+ }
+ 
++#[cfg(not(target_family = "wasm"))]
+ impl Read for PolledRead {
+     fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+         self.events.clear();
+@@ -148,6 +151,7 @@ impl Read for PolledRead {
+     }
+ }
+ 
++#[cfg(not(target_family = "wasm"))]
+ impl Drop for PolledRead {
+     fn drop(&mut self) {
+         let _ = self.poller.delete(&self.sock);
+diff --git a/src/net/wake.rs b/src/net/wake.rs
+index 17cf6a5..1989ff4 100644
+--- a/src/net/wake.rs
++++ b/src/net/wake.rs
+@@ -15,13 +15,16 @@ use std::sync::Arc;
+ use std::time::Duration;
+ 
+ use parking_lot::{Condvar, Mutex};
++#[cfg(not(target_family = "wasm"))]
+ use polling::{AsSource, Event, PollMode, Poller};
+ 
+ pub struct Wake {
+     lock: Mutex<()>,
+     cvar: Condvar,
+     pending: AtomicBool,
++    #[cfg(not(target_family = "wasm"))]
+     poller: Poller,
++    #[cfg(not(target_family = "wasm"))]
+     next_key: AtomicUsize,
+ }
+ 
+@@ -31,7 +34,9 @@ impl Wake {
+             lock: Mutex::new(()),
+             cvar: Condvar::new(),
+             pending: AtomicBool::new(false),
++            #[cfg(not(target_family = "wasm"))]
+             poller: Poller::new().expect("iris: cannot create the network wake poller"),
++            #[cfg(not(target_family = "wasm"))]
+             next_key: AtomicUsize::new(0),
+         })
+     }
+@@ -42,6 +47,7 @@ impl Wake {
+             return; // already signalled and not yet consumed
+         }
+         // With nobody in the poller, this ends its next wait at once.
++        #[cfg(not(target_family = "wasm"))]
+         let _ = self.poller.notify();
+         // Taking the lock orders this against a waiter between its check of
+         // `pending` and its sleep, so the notify can't slip through the gap.
+@@ -69,6 +75,7 @@ impl Wake {
+ 
+     /// The poller `notify` wakes. One thread waits in it, with the host
+     /// sockets it registered as `Watched`.
++    #[cfg(not(target_family = "wasm"))]
+     pub fn poller(&self) -> &Poller {
+         &self.poller
+     }
+@@ -81,6 +88,9 @@ impl Wake {
+ 
+ /// A host socket in a [`Wake`]'s poller: while it is ready for what it is
+ /// watched for, it ends the poller's wait. It leaves the poller when dropped.
++#[cfg(not(target_family = "wasm"))]
++mod watched {
++    use super::*;
+ pub(crate) struct Watched<S: AsSource> {
+     sock: S,
+     wake: Arc<Wake>,
+@@ -133,6 +143,10 @@ impl<S: AsSource> Drop for Watched<S> {
+     }
+ }
+ 
++}
++#[cfg(not(target_family = "wasm"))]
++pub(crate) use watched::Watched;
++
+ #[cfg(test)]
+ mod tests {
+     use super::*;
+diff --git a/src/ppmem/devmap_flat.rs b/src/ppmem/devmap_flat.rs
+new file mode 100644
+index 0000000..53628d6
+--- /dev/null
++++ b/src/ppmem/devmap_flat.rs
+@@ -0,0 +1,161 @@
++//! Flat physical address decode table for the WebAssembly build.
++//!
++//! Same interface as `devmap.rs` (see there for what the table is for), minus the host-MMU
++//! tricks: wasm has no sparse reservations or fault handler, so the table is one 32-bit
++//! space of 4 KB slots (16 MB) allocated up front and filled by `set_default`. Addresses above
++//! 4 GB wrap into it, which is right for the Indy and Indigo2 (everything they decode is below
++//! 4 GB) and wrong for the 40-bit machines, which this build does not offer.
++//!
++//! Entries are 16-byte fat pointers written in place, not swapped in whole as in `devmap.rs`:
++//! a remap (MEMCFG) that races a DMA thread's lookup could in theory tear one. The remaps
++//! happen on the CPU thread at boot.
++
++use crate::traits::BusDevice;
++use std::cell::UnsafeCell;
++use std::io;
++use std::mem::MaybeUninit;
++
++pub type Entry = *const dyn BusDevice;
++
++pub const PHYS_BITS: u32 = 32;
++pub const PHYS_MASK: u64 = (1 << PHYS_BITS) - 1;
++pub const SLOT_SHIFT: u32 = 12;
++pub const SLOTS: u64 = 1 << (PHYS_BITS - SLOT_SHIFT);
++
++#[inline]
++fn same(a: Entry, b: Entry) -> bool {
++    // SAFETY: a fat pointer is two words; comparing both compares data and vtable.
++    unsafe { std::mem::transmute::<Entry, [usize; 2]>(a) == std::mem::transmute::<Entry, [usize; 2]>(b) }
++}
++
++pub fn entry_eq(a: Entry, b: Entry) -> bool {
++    same(a, b)
++}
++
++#[derive(Clone, Copy, Debug)]
++pub struct Run {
++    pub start: u64,
++    pub end: u64,
++    pub dev: Option<Entry>,
++}
++
++#[derive(Clone, Debug, Default)]
++pub struct MapStats {
++    pub page_bytes: usize,
++    pub pages: usize,
++    pub unmapped: usize,
++    pub shared: usize,
++    pub lazy: usize,
++    pub private: usize,
++    pub const_pages: usize,
++    pub pool_pages: usize,
++    pub pool_free: usize,
++    pub faults: u64,
++    pub first_faults: Vec<u64>,
++}
++
++impl MapStats {
++    pub fn in_use_bytes(&self) -> usize {
++        self.pages * self.page_bytes
++    }
++}
++
++pub struct SparseDeviceMap {
++    table: UnsafeCell<Box<[MaybeUninit<Entry>]>>,
++    ready: std::sync::atomic::AtomicBool,
++}
++
++unsafe impl Send for SparseDeviceMap {}
++unsafe impl Sync for SparseDeviceMap {}
++
++impl SparseDeviceMap {
++    pub fn new() -> io::Result<Self> {
++        let mut v: Vec<MaybeUninit<Entry>> = Vec::new();
++        v.try_reserve_exact(SLOTS as usize).map_err(|e| io::Error::new(io::ErrorKind::OutOfMemory, e))?;
++        // SAFETY: MaybeUninit needs no initialisation; `set_default` fills every slot before use.
++        unsafe { v.set_len(SLOTS as usize) };
++        Ok(Self {
++            table: UnsafeCell::new(v.into_boxed_slice()),
++            ready: std::sync::atomic::AtomicBool::new(false),
++        })
++    }
++
++    #[inline]
++    pub fn base(&self) -> *const Entry {
++        unsafe { (*self.table.get()).as_ptr() as *const Entry }
++    }
++
++    pub fn page_slots(&self) -> u64 {
++        4096
++    }
++
++    fn slot_ptr(&self, i: u64) -> *mut Entry {
++        unsafe { ((*self.table.get()).as_mut_ptr() as *mut Entry).add(i as usize) }
++    }
++
++    pub fn set_default(&self, dev: Entry) -> io::Result<()> {
++        if !self.ready.swap(true, std::sync::atomic::Ordering::AcqRel) {
++            // First call: every slot has to hold something readable.
++            for i in 0..SLOTS {
++                unsafe { self.slot_ptr(i).write(dev) };
++            }
++        }
++        Ok(())
++    }
++
++    pub fn fill(&self, first: u64, count: u64, dev: Entry) -> io::Result<()> {
++        let end = first.saturating_add(count).min(SLOTS);
++        let mut s = first;
++        while s < end {
++            unsafe { self.slot_ptr(s).write(dev) };
++            s += 1;
++        }
++        Ok(())
++    }
++
++    pub fn fill_bytes(&self, start: u64, end: u64, dev: Entry) -> io::Result<()> {
++        assert!(end > start, "devmap: empty range {start:#x}..{end:#x}");
++        let first = start >> SLOT_SHIFT;
++        let last = (end - 1) >> SLOT_SHIFT;
++        self.fill(first, last - first + 1, dev)
++    }
++
++    pub fn is_mapped(&self, slot: u64) -> bool {
++        self.ready.load(std::sync::atomic::Ordering::Acquire) && slot < SLOTS
++    }
++
++    pub fn get(&self, slot: u64) -> Option<Entry> {
++        if self.is_mapped(slot) { Some(unsafe { *self.slot_ptr(slot) }) } else { None }
++    }
++
++    pub fn all_are(&self, first: u64, count: u64, dev: Entry) -> bool {
++        let end = first.saturating_add(count);
++        if end > SLOTS || !self.ready.load(std::sync::atomic::Ordering::Acquire) {
++            return false;
++        }
++        (first..end).all(|s| same(unsafe { *self.slot_ptr(s) }, dev))
++    }
++
++    pub fn runs(&self) -> Vec<Run> {
++        let mut out: Vec<Run> = Vec::new();
++        if !self.ready.load(std::sync::atomic::Ordering::Acquire) {
++            return out;
++        }
++        let mut start = 0u64;
++        let mut cur = unsafe { *self.slot_ptr(0) };
++        for s in 1..SLOTS {
++            let e = unsafe { *self.slot_ptr(s) };
++            if !same(e, cur) {
++                out.push(Run { start, end: s, dev: Some(cur) });
++                start = s;
++                cur = e;
++            }
++        }
++        out.push(Run { start, end: SLOTS, dev: Some(cur) });
++        out
++    }
++
++    pub fn stats(&self) -> MapStats {
++        MapStats { page_bytes: 4096 * std::mem::size_of::<Entry>(), pages: (SLOTS / 4096) as usize, ..Default::default() }
++    }
++}
+diff --git a/src/ppmem/map.rs b/src/ppmem/map.rs
+index a68fd4c..2cc19c3 100644
+--- a/src/ppmem/map.rs
++++ b/src/ppmem/map.rs
+@@ -21,7 +21,8 @@
+ 
+ use std::io;
+ 
+-#[cfg_attr(unix, path = "map_unix.rs")]
++#[cfg_attr(all(unix, not(target_family = "wasm")), path = "map_unix.rs")]
++#[cfg_attr(target_family = "wasm", path = "map_wasm.rs")]
+ #[cfg_attr(windows, path = "map_windows.rs")]
+ mod imp;
+ 
+diff --git a/src/ppmem/map_wasm.rs b/src/ppmem/map_wasm.rs
+new file mode 100644
+index 0000000..f347f51
+--- /dev/null
++++ b/src/ppmem/map_wasm.rs
+@@ -0,0 +1,114 @@
++//! WebAssembly backend for ppmem's virtual-memory primitives.
++//!
++//! A wasm module has one linear memory and no `mmap`, so there is no way to alias a
++//! page at two addresses or to reserve address space. What survives:
++//!
++//! - `SharedMem` is a plain zeroed heap block.
++//! - `AddrSpace::reserve` only succeeds for small sizes, and a reservation owns nothing
++//!   until one `map(0, len, mem, 0)` of a whole `SharedMem`, which makes the reservation
++//!   point at that block (this is all `PpMemory` needs for its own direct pointer).
++//! - The 4 GB window, the cached views and everything else that needs real aliasing
++//!   fail to reserve. `Physical` then runs on the bus path only, which it supports.
++
++use super::Prot;
++use std::alloc::{alloc_zeroed, dealloc, Layout};
++use std::io;
++use std::sync::atomic::{AtomicPtr, Ordering};
++
++const ALIGN: usize = 4096;
++
++pub struct SharedMem {
++    ptr: *mut u8,
++    len: usize,
++}
++
++unsafe impl Send for SharedMem {}
++unsafe impl Sync for SharedMem {}
++
++impl SharedMem {
++    pub fn new(len: usize) -> io::Result<Self> {
++        assert!(len > 0, "ppmem: SharedMem::new with zero length");
++        let layout = Layout::from_size_align(len, ALIGN).map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e))?;
++        let ptr = unsafe { alloc_zeroed(layout) };
++        if ptr.is_null() {
++            return Err(io::Error::new(io::ErrorKind::OutOfMemory, format!("ppmem: cannot allocate {len} bytes")));
++        }
++        Ok(Self { ptr, len })
++    }
++
++    pub fn len(&self) -> usize {
++        self.len
++    }
++
++    /// No hole punching in wasm: the caller writes zeroes.
++    pub fn discard(&self) -> bool {
++        false
++    }
++
++    pub(super) fn host_ptr(&self) -> *mut u8 {
++        self.ptr
++    }
++}
++
++impl Drop for SharedMem {
++    fn drop(&mut self) {
++        unsafe { dealloc(self.ptr, Layout::from_size_align_unchecked(self.len, ALIGN)) };
++    }
++}
++
++/// Largest reservation granted: anything bigger is a window the module cannot have.
++const MAX_RESERVE: usize = 1 << 30;
++
++pub struct AddrSpace {
++    base: AtomicPtr<u8>,
++    size: usize,
++}
++
++unsafe impl Send for AddrSpace {}
++unsafe impl Sync for AddrSpace {}
++
++fn unsupported(what: &str) -> io::Error {
++    io::Error::new(io::ErrorKind::Unsupported, format!("ppmem: {what}: not available in the wasm build"))
++}
++
++impl AddrSpace {
++    pub fn reserve(size: usize) -> io::Result<Self> {
++        if size > MAX_RESERVE {
++            return Err(unsupported("address-space reservation"));
++        }
++        Ok(Self { base: AtomicPtr::new(std::ptr::null_mut()), size })
++    }
++
++    pub fn base(&self) -> *mut u8 {
++        self.base.load(Ordering::Acquire)
++    }
++
++    pub fn size(&self) -> usize {
++        self.size
++    }
++
++    /// Only the whole-object identity mapping is supported.
++    ///
++    /// # Safety
++    /// As the Unix backend.
++    pub unsafe fn map(&self, at: usize, len: usize, mem: &SharedMem, offset: u64, _prot: Prot) -> io::Result<()> {
++        if at == 0 && offset == 0 && len == mem.len() && self.base().is_null() {
++            self.base.store(mem.host_ptr(), Ordering::Release);
++            Ok(())
++        } else {
++            Err(unsupported("aliased mapping"))
++        }
++    }
++
++    pub unsafe fn unmap(&self, _at: usize, _len: usize) -> io::Result<()> {
++        Err(unsupported("unmap"))
++    }
++
++    pub unsafe fn scrub(&self, _at: usize, _len: usize) -> io::Result<()> {
++        Err(unsupported("scrub"))
++    }
++}
++
++pub fn granularity() -> usize {
++    ALIGN
++}
+diff --git a/src/ppmem/mod.rs b/src/ppmem/mod.rs
+index f66d822..81c112e 100644
+--- a/src/ppmem/mod.rs
++++ b/src/ppmem/mod.rs
+@@ -10,6 +10,10 @@
+ //! Full design and rationale: `docs/ppmem-design.md`.
+ //! Verified platform findings: `clanker/build/mmap-rs-fixed-address-aliasing.md`.
+ 
++#[cfg(not(target_family = "wasm"))]
++pub mod devmap;
++#[cfg(target_family = "wasm")]
++#[path = "devmap_flat.rs"]
+ pub mod devmap;
+ pub mod map;
+ #[allow(clippy::module_inception)]
+diff --git a/src/wasm_host.rs b/src/wasm_host.rs
+new file mode 100644
+index 0000000..500d79c
+--- /dev/null
++++ b/src/wasm_host.rs
+@@ -0,0 +1,100 @@
++//! What the wasm build takes from its host page instead of the filesystem: the PROM image
++//! (handed in as bytes, never embedded) and SCSI disk images (`host:N` paths), whose
++//! reads and writes the page's JavaScript serves through the `iris_host` imports.
++//! Compiled only for wasm targets.
++
++use std::io;
++use std::sync::Mutex;
++
++use crate::block_node::{BlockNode, BlockStatus};
++
++static PROM: Mutex<Option<Vec<u8>>> = Mutex::new(None);
++
++/// Give the machine the PROM image to run (any form `prom_image::decode` takes).
++pub fn set_prom(bytes: Vec<u8>) {
++    *PROM.lock().unwrap() = Some(bytes);
++}
++
++/// The PROM handed in with [`set_prom`], if any.
++pub fn prom() -> Option<Vec<u8>> {
++    PROM.lock().unwrap().clone()
++}
++
++#[link(wasm_import_module = "iris_host")]
++extern "C" {
++    /// Capacity of host disk `id` in bytes (0 when there is none).
++    fn disk_size(id: u32) -> u64;
++    /// Read `len` bytes at `offset` into `ptr`. 0 on success.
++    fn disk_read(id: u32, offset: u64, ptr: *mut u8, len: u32) -> i32;
++    /// Write `len` bytes at `offset` from `ptr`. 0 on success.
++    fn disk_write(id: u32, offset: u64, ptr: *const u8, len: u32) -> i32;
++    /// Make written data durable. 0 on success.
++    fn disk_flush(id: u32) -> i32;
++}
++
++/// The id in a `host:N` image path.
++pub fn host_disk_id(path: &str) -> Option<u32> {
++    path.strip_prefix("host:")?.parse().ok()
++}
++
++/// A disk the page serves.
++pub struct HostDisk {
++    id: u32,
++    size: u64,
++}
++
++impl HostDisk {
++    pub fn open(id: u32) -> io::Result<Self> {
++        let size = unsafe { disk_size(id) };
++        if size == 0 {
++            return Err(io::Error::new(io::ErrorKind::NotFound, format!("host disk {id} is not attached")));
++        }
++        Ok(HostDisk { id, size })
++    }
++
++    fn check(&self, offset: u64, len: u64) -> io::Result<()> {
++        if offset.checked_add(len).is_none_or(|end| end > self.size) {
++            return Err(io::Error::new(io::ErrorKind::UnexpectedEof, "host disk access past the end"));
++        }
++        Ok(())
++    }
++}
++
++fn status(rc: i32) -> io::Result<()> {
++    if rc == 0 { Ok(()) } else { Err(io::Error::other(format!("host disk error {rc}"))) }
++}
++
++impl BlockNode for HostDisk {
++    fn size(&self) -> u64 {
++        self.size
++    }
++
++    fn read(&mut self, offset: u64, buf: &mut [u8]) -> io::Result<()> {
++        self.check(offset, buf.len() as u64)?;
++        status(unsafe { disk_read(self.id, offset, buf.as_mut_ptr(), buf.len() as u32) })
++    }
++
++    fn write(&mut self, offset: u64, buf: &[u8]) -> io::Result<()> {
++        self.check(offset, buf.len() as u64)?;
++        status(unsafe { disk_write(self.id, offset, buf.as_ptr(), buf.len() as u32) })
++    }
++
++    fn flush(&mut self) -> io::Result<()> {
++        status(unsafe { disk_flush(self.id) })
++    }
++
++    fn discard(&mut self, offset: u64, len: u64) -> io::Result<()> {
++        self.check(offset, len)?;
++        let zeros = vec![0u8; len as usize];
++        self.write(offset, &zeros)
++    }
++
++    fn block_status(&self, offset: u64, len: u64) -> io::Result<BlockStatus> {
++        self.check(offset, len)?;
++        Ok(BlockStatus::data(len))
++    }
++
++    fn backing(&self) -> Option<&dyn BlockNode> {
++        None
++    }
++}
+diff --git a/third_party/glow-wasm-shim/Cargo.toml b/third_party/glow-wasm-shim/Cargo.toml
+new file mode 100644
+index 0000000..8df0e21
+--- /dev/null
++++ b/third_party/glow-wasm-shim/Cargo.toml
+@@ -0,0 +1,7 @@
++[package]
++name = "glow-wasm-shim"
++version = "0.17.0"
++edition = "2021"
++license = "MIT"
++
++[dependencies]
+diff --git a/third_party/glow-wasm-shim/src/lib.rs b/third_party/glow-wasm-shim/src/lib.rs
+new file mode 100644
+index 0000000..59dc8e6
+--- /dev/null
++++ b/third_party/glow-wasm-shim/src/lib.rs
+@@ -0,0 +1,41 @@
++//! Wasm stand-in for the `glow` crate: just the handful of texture calls IRIS's compositor,
++//! status bar and debug overlay make. The browser build has no GL context; nothing calls these.
++
++pub const TEXTURE_2D: u32 = 0x0DE1;
++pub const TEXTURE_MIN_FILTER: u32 = 0x2801;
++pub const TEXTURE_MAG_FILTER: u32 = 0x2800;
++pub const NEAREST: u32 = 0x2600;
++pub const RGBA: u32 = 0x1908;
++pub const UNSIGNED_BYTE: u32 = 0x1401;
++pub const UNPACK_ROW_LENGTH: u32 = 0x0CF2;
++
++#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
++pub struct Texture(pub u32);
++
++pub struct Context;
++
++pub enum PixelUnpackData<'a> {
++    Slice(Option<&'a [u8]>),
++}
++
++pub trait HasContext {
++    unsafe fn create_texture(&self) -> Result<Texture, String>;
++    unsafe fn delete_texture(&self, tex: Texture);
++    unsafe fn bind_texture(&self, target: u32, tex: Option<Texture>);
++    unsafe fn tex_parameter_i32(&self, target: u32, name: u32, value: i32);
++    unsafe fn pixel_store_i32(&self, name: u32, value: i32);
++    #[allow(clippy::too_many_arguments)]
++    unsafe fn tex_image_2d(&self, target: u32, level: i32, internal: i32, w: i32, h: i32, border: i32, format: u32, ty: u32, data: PixelUnpackData<'_>);
++    #[allow(clippy::too_many_arguments)]
++    unsafe fn tex_sub_image_2d(&self, target: u32, level: i32, x: i32, y: i32, w: i32, h: i32, format: u32, ty: u32, data: PixelUnpackData<'_>);
++}
++
++impl HasContext for Context {
++    unsafe fn create_texture(&self) -> Result<Texture, String> { Err("no GL in the wasm build".into()) }
++    unsafe fn delete_texture(&self, _: Texture) {}
++    unsafe fn bind_texture(&self, _: u32, _: Option<Texture>) {}
++    unsafe fn tex_parameter_i32(&self, _: u32, _: u32, _: i32) {}
++    unsafe fn pixel_store_i32(&self, _: u32, _: i32) {}
++    unsafe fn tex_image_2d(&self, _: u32, _: i32, _: i32, _: i32, _: i32, _: i32, _: u32, _: u32, _: PixelUnpackData<'_>) {}
++    unsafe fn tex_sub_image_2d(&self, _: u32, _: i32, _: i32, _: i32, _: i32, _: i32, _: u32, _: u32, _: PixelUnpackData<'_>) {}
++}
+diff --git a/third_party/raw-sync-wasm-shim/Cargo.toml b/third_party/raw-sync-wasm-shim/Cargo.toml
+new file mode 100644
+index 0000000..7c1fc85
+--- /dev/null
++++ b/third_party/raw-sync-wasm-shim/Cargo.toml
+@@ -0,0 +1,7 @@
++[package]
++name = "raw-sync-wasm-shim"
++version = "0.1.0"
++edition = "2021"
++license = "MIT"
++
++[dependencies]
+diff --git a/third_party/raw-sync-wasm-shim/src/lib.rs b/third_party/raw-sync-wasm-shim/src/lib.rs
+new file mode 100644
+index 0000000..c854083
+--- /dev/null
++++ b/third_party/raw-sync-wasm-shim/src/lib.rs
+@@ -0,0 +1,37 @@
++//! Wasm stand-in for `raw_sync`: only what the Ultra64 dev board names. Nothing constructs an
++//! `Event` (the shared-memory region it lives in cannot be created), so these never run.
++
++pub enum Timeout {
++    Infinite,
++    Val(std::time::Duration),
++}
++
++pub mod events {
++    use super::Timeout;
++    use std::error::Error;
++
++    #[derive(Clone, Copy)]
++    pub enum EventState {
++        Clear,
++        Signaled,
++    }
++
++    pub trait EventImpl {
++        fn wait(&self, timeout: Timeout) -> Result<(), Box<dyn Error>>;
++        fn set(&self, state: EventState) -> Result<(), Box<dyn Error>>;
++    }
++
++    pub trait EventInit {
++        /// # Safety
++        /// As `raw_sync`.
++        unsafe fn new(mem: *mut u8, auto_reset: bool) -> Result<(Box<dyn EventImpl>, usize), Box<dyn Error>>;
++    }
++
++    pub struct Event;
++
++    impl EventInit for Event {
++        unsafe fn new(_mem: *mut u8, _auto_reset: bool) -> Result<(Box<dyn EventImpl>, usize), Box<dyn Error>> {
++            Err("events are not available in the wasm build".into())
++        }
++    }
++}
+diff --git a/third_party/shared-memory-wasm-shim/Cargo.toml b/third_party/shared-memory-wasm-shim/Cargo.toml
+new file mode 100644
+index 0000000..6603e86
+--- /dev/null
++++ b/third_party/shared-memory-wasm-shim/Cargo.toml
+@@ -0,0 +1,7 @@
++[package]
++name = "shared-memory-wasm-shim"
++version = "0.13.0"
++edition = "2021"
++license = "MIT"
++
++[dependencies]
+diff --git a/third_party/shared-memory-wasm-shim/src/lib.rs b/third_party/shared-memory-wasm-shim/src/lib.rs
+new file mode 100644
+index 0000000..067363d
+--- /dev/null
++++ b/third_party/shared-memory-wasm-shim/src/lib.rs
+@@ -0,0 +1,28 @@
++//! Wasm stand-in for `shared_memory`: there is no cross-process shared memory in a browser,
++//! so creating a region always fails (the Ultra64 dev board needs it and is unavailable).
++
++#[derive(Debug)]
++pub struct ShmemError;
++
++impl std::fmt::Display for ShmemError {
++    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
++        write!(f, "shared memory is not available in the wasm build")
++    }
++}
++impl std::error::Error for ShmemError {}
++
++#[derive(Default)]
++pub struct ShmemConf;
++
++impl ShmemConf {
++    pub fn new() -> Self { Self }
++    pub fn os_id(self, _id: &str) -> Self { self }
++    pub fn size(self, _size: usize) -> Self { self }
++    pub fn create(self) -> Result<Shmem, ShmemError> { Err(ShmemError) }
++}
++
++pub struct Shmem;
++
++impl Shmem {
++    pub fn as_ptr(&self) -> *mut u8 { std::ptr::null_mut() }
++}
+diff --git a/third_party/winit-wasm-shim/Cargo.toml b/third_party/winit-wasm-shim/Cargo.toml
+new file mode 100644
+index 0000000..65c1c17
+--- /dev/null
++++ b/third_party/winit-wasm-shim/Cargo.toml
+@@ -0,0 +1,7 @@
++[package]
++name = "winit-wasm-shim"
++version = "0.30.13"
++edition = "2021"
++license = "Apache-2.0"
++
++[dependencies]
+diff --git a/third_party/winit-wasm-shim/src/lib.rs b/third_party/winit-wasm-shim/src/lib.rs
+new file mode 100644
+index 0000000..84ef3a8
+--- /dev/null
++++ b/third_party/winit-wasm-shim/src/lib.rs
+@@ -0,0 +1,484 @@
++//! Wasm stand-in for the `winit` crate: only the physical-key enum IRIS's keyboard tables use
++//! (copied from winit 0.30, Apache-2.0/MIT). There is no window system in the browser build.
++pub mod keyboard {
++/// Contains the platform-native physical key identifier
++///
++/// The exact values vary from platform to platform (which is part of why this is a per-platform
++/// enum), but the values are primarily tied to the key's physical location on the keyboard.
++///
++/// This enum is primarily used to store raw keycodes when Winit doesn't map a given native
++/// physical key identifier to a meaningful [`KeyCode`] variant. In the presence of identifiers we
++/// haven't mapped for you yet, this lets you use use [`KeyCode`] to:
++///
++/// - Correctly match key press and release events.
++/// - On non-web platforms, support assigning keybinds to virtually any key through a UI.
++#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
++pub enum NativeKeyCode {
++    Unidentified,
++    /// An Android "scancode".
++    Android(u32),
++    /// A macOS "scancode".
++    MacOS(u16),
++    /// A Windows "scancode".
++    Windows(u16),
++    /// An XKB "keycode".
++    Xkb(u32),
++}
++
++/// Code representing the location of a physical key
++///
++/// This mostly conforms to the UI Events Specification's [`KeyboardEvent.code`] with a few
++/// exceptions:
++/// - The keys that the specification calls "MetaLeft" and "MetaRight" are named "SuperLeft" and
++///   "SuperRight" here.
++/// - The key that the specification calls "Super" is reported as `Unidentified` here.
++///
++/// [`KeyboardEvent.code`]: https://w3c.github.io/uievents-code/#code-value-tables
++#[non_exhaustive]
++#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
++pub enum KeyCode {
++    /// <kbd>`</kbd> on a US keyboard. This is also called a backtick or grave.
++    /// This is the <kbd>半角</kbd>/<kbd>全角</kbd>/<kbd>漢字</kbd>
++    /// (hankaku/zenkaku/kanji) key on Japanese keyboards
++    Backquote,
++    /// Used for both the US <kbd>\\</kbd> (on the 101-key layout) and also for the key
++    /// located between the <kbd>"</kbd> and <kbd>Enter</kbd> keys on row C of the 102-,
++    /// 104- and 106-key layouts.
++    /// Labeled <kbd>#</kbd> on a UK (102) keyboard.
++    Backslash,
++    /// <kbd>[</kbd> on a US keyboard.
++    BracketLeft,
++    /// <kbd>]</kbd> on a US keyboard.
++    BracketRight,
++    /// <kbd>,</kbd> on a US keyboard.
++    Comma,
++    /// <kbd>0</kbd> on a US keyboard.
++    Digit0,
++    /// <kbd>1</kbd> on a US keyboard.
++    Digit1,
++    /// <kbd>2</kbd> on a US keyboard.
++    Digit2,
++    /// <kbd>3</kbd> on a US keyboard.
++    Digit3,
++    /// <kbd>4</kbd> on a US keyboard.
++    Digit4,
++    /// <kbd>5</kbd> on a US keyboard.
++    Digit5,
++    /// <kbd>6</kbd> on a US keyboard.
++    Digit6,
++    /// <kbd>7</kbd> on a US keyboard.
++    Digit7,
++    /// <kbd>8</kbd> on a US keyboard.
++    Digit8,
++    /// <kbd>9</kbd> on a US keyboard.
++    Digit9,
++    /// <kbd>=</kbd> on a US keyboard.
++    Equal,
++    /// Located between the left <kbd>Shift</kbd> and <kbd>Z</kbd> keys.
++    /// Labeled <kbd>\\</kbd> on a UK keyboard.
++    IntlBackslash,
++    /// Located between the <kbd>/</kbd> and right <kbd>Shift</kbd> keys.
++    /// Labeled <kbd>\\</kbd> (ro) on a Japanese keyboard.
++    IntlRo,
++    /// Located between the <kbd>=</kbd> and <kbd>Backspace</kbd> keys.
++    /// Labeled <kbd>¥</kbd> (yen) on a Japanese keyboard. <kbd>\\</kbd> on a
++    /// Russian keyboard.
++    IntlYen,
++    /// <kbd>a</kbd> on a US keyboard.
++    /// Labeled <kbd>q</kbd> on an AZERTY (e.g., French) keyboard.
++    KeyA,
++    /// <kbd>b</kbd> on a US keyboard.
++    KeyB,
++    /// <kbd>c</kbd> on a US keyboard.
++    KeyC,
++    /// <kbd>d</kbd> on a US keyboard.
++    KeyD,
++    /// <kbd>e</kbd> on a US keyboard.
++    KeyE,
++    /// <kbd>f</kbd> on a US keyboard.
++    KeyF,
++    /// <kbd>g</kbd> on a US keyboard.
++    KeyG,
++    /// <kbd>h</kbd> on a US keyboard.
++    KeyH,
++    /// <kbd>i</kbd> on a US keyboard.
++    KeyI,
++    /// <kbd>j</kbd> on a US keyboard.
++    KeyJ,
++    /// <kbd>k</kbd> on a US keyboard.
++    KeyK,
++    /// <kbd>l</kbd> on a US keyboard.
++    KeyL,
++    /// <kbd>m</kbd> on a US keyboard.
++    KeyM,
++    /// <kbd>n</kbd> on a US keyboard.
++    KeyN,
++    /// <kbd>o</kbd> on a US keyboard.
++    KeyO,
++    /// <kbd>p</kbd> on a US keyboard.
++    KeyP,
++    /// <kbd>q</kbd> on a US keyboard.
++    /// Labeled <kbd>a</kbd> on an AZERTY (e.g., French) keyboard.
++    KeyQ,
++    /// <kbd>r</kbd> on a US keyboard.
++    KeyR,
++    /// <kbd>s</kbd> on a US keyboard.
++    KeyS,
++    /// <kbd>t</kbd> on a US keyboard.
++    KeyT,
++    /// <kbd>u</kbd> on a US keyboard.
++    KeyU,
++    /// <kbd>v</kbd> on a US keyboard.
++    KeyV,
++    /// <kbd>w</kbd> on a US keyboard.
++    /// Labeled <kbd>z</kbd> on an AZERTY (e.g., French) keyboard.
++    KeyW,
++    /// <kbd>x</kbd> on a US keyboard.
++    KeyX,
++    /// <kbd>y</kbd> on a US keyboard.
++    /// Labeled <kbd>z</kbd> on a QWERTZ (e.g., German) keyboard.
++    KeyY,
++    /// <kbd>z</kbd> on a US keyboard.
++    /// Labeled <kbd>w</kbd> on an AZERTY (e.g., French) keyboard, and <kbd>y</kbd> on a
++    /// QWERTZ (e.g., German) keyboard.
++    KeyZ,
++    /// <kbd>-</kbd> on a US keyboard.
++    Minus,
++    /// <kbd>.</kbd> on a US keyboard.
++    Period,
++    /// <kbd>'</kbd> on a US keyboard.
++    Quote,
++    /// <kbd>;</kbd> on a US keyboard.
++    Semicolon,
++    /// <kbd>/</kbd> on a US keyboard.
++    Slash,
++    /// <kbd>Alt</kbd>, <kbd>Option</kbd>, or <kbd>⌥</kbd>.
++    AltLeft,
++    /// <kbd>Alt</kbd>, <kbd>Option</kbd>, or <kbd>⌥</kbd>.
++    /// This is labeled <kbd>AltGr</kbd> on many keyboard layouts.
++    AltRight,
++    /// <kbd>Backspace</kbd> or <kbd>⌫</kbd>.
++    /// Labeled <kbd>Delete</kbd> on Apple keyboards.
++    Backspace,
++    /// <kbd>CapsLock</kbd> or <kbd>⇪</kbd>
++    CapsLock,
++    /// The application context menu key, which is typically found between the right
++    /// <kbd>Super</kbd> key and the right <kbd>Control</kbd> key.
++    ContextMenu,
++    /// <kbd>Control</kbd> or <kbd>⌃</kbd>
++    ControlLeft,
++    /// <kbd>Control</kbd> or <kbd>⌃</kbd>
++    ControlRight,
++    /// <kbd>Enter</kbd> or <kbd>↵</kbd>. Labeled <kbd>Return</kbd> on Apple keyboards.
++    Enter,
++    /// The Windows, <kbd>⌘</kbd>, <kbd>Command</kbd>, or other OS symbol key.
++    SuperLeft,
++    /// The Windows, <kbd>⌘</kbd>, <kbd>Command</kbd>, or other OS symbol key.
++    SuperRight,
++    /// <kbd>Shift</kbd> or <kbd>⇧</kbd>
++    ShiftLeft,
++    /// <kbd>Shift</kbd> or <kbd>⇧</kbd>
++    ShiftRight,
++    /// <kbd> </kbd> (space)
++    Space,
++    /// <kbd>Tab</kbd> or <kbd>⇥</kbd>
++    Tab,
++    /// Japanese: <kbd>変</kbd> (henkan)
++    Convert,
++    /// Japanese: <kbd>カタカナ</kbd>/<kbd>ひらがな</kbd>/<kbd>ローマ字</kbd>
++    /// (katakana/hiragana/romaji)
++    KanaMode,
++    /// Korean: HangulMode <kbd>한/영</kbd> (han/yeong)
++    ///
++    /// Japanese (Mac keyboard): <kbd>か</kbd> (kana)
++    Lang1,
++    /// Korean: Hanja <kbd>한</kbd> (hanja)
++    ///
++    /// Japanese (Mac keyboard): <kbd>英</kbd> (eisu)
++    Lang2,
++    /// Japanese (word-processing keyboard): Katakana
++    Lang3,
++    /// Japanese (word-processing keyboard): Hiragana
++    Lang4,
++    /// Japanese (word-processing keyboard): Zenkaku/Hankaku
++    Lang5,
++    /// Japanese: <kbd>無変換</kbd> (muhenkan)
++    NonConvert,
++    /// <kbd>⌦</kbd>. The forward delete key.
++    /// Note that on Apple keyboards, the key labelled <kbd>Delete</kbd> on the main part of
++    /// the keyboard is encoded as [`Backspace`].
++    ///
++    /// [`Backspace`]: Self::Backspace
++    Delete,
++    /// <kbd>Page Down</kbd>, <kbd>End</kbd>, or <kbd>↘</kbd>
++    End,
++    /// <kbd>Help</kbd>. Not present on standard PC keyboards.
++    Help,
++    /// <kbd>Home</kbd> or <kbd>↖</kbd>
++    Home,
++    /// <kbd>Insert</kbd> or <kbd>Ins</kbd>. Not present on Apple keyboards.
++    Insert,
++    /// <kbd>Page Down</kbd>, <kbd>PgDn</kbd>, or <kbd>⇟</kbd>
++    PageDown,
++    /// <kbd>Page Up</kbd>, <kbd>PgUp</kbd>, or <kbd>⇞</kbd>
++    PageUp,
++    /// <kbd>↓</kbd>
++    ArrowDown,
++    /// <kbd>←</kbd>
++    ArrowLeft,
++    /// <kbd>→</kbd>
++    ArrowRight,
++    /// <kbd>↑</kbd>
++    ArrowUp,
++    /// On the Mac, this is used for the numpad <kbd>Clear</kbd> key.
++    NumLock,
++    /// <kbd>0 Ins</kbd> on a keyboard. <kbd>0</kbd> on a phone or remote control
++    Numpad0,
++    /// <kbd>1 End</kbd> on a keyboard. <kbd>1</kbd> or <kbd>1 QZ</kbd> on a phone or remote
++    /// control
++    Numpad1,
++    /// <kbd>2 ↓</kbd> on a keyboard. <kbd>2 ABC</kbd> on a phone or remote control
++    Numpad2,
++    /// <kbd>3 PgDn</kbd> on a keyboard. <kbd>3 DEF</kbd> on a phone or remote control
++    Numpad3,
++    /// <kbd>4 ←</kbd> on a keyboard. <kbd>4 GHI</kbd> on a phone or remote control
++    Numpad4,
++    /// <kbd>5</kbd> on a keyboard. <kbd>5 JKL</kbd> on a phone or remote control
++    Numpad5,
++    /// <kbd>6 →</kbd> on a keyboard. <kbd>6 MNO</kbd> on a phone or remote control
++    Numpad6,
++    /// <kbd>7 Home</kbd> on a keyboard. <kbd>7 PQRS</kbd> or <kbd>7 PRS</kbd> on a phone
++    /// or remote control
++    Numpad7,
++    /// <kbd>8 ↑</kbd> on a keyboard. <kbd>8 TUV</kbd> on a phone or remote control
++    Numpad8,
++    /// <kbd>9 PgUp</kbd> on a keyboard. <kbd>9 WXYZ</kbd> or <kbd>9 WXY</kbd> on a phone
++    /// or remote control
++    Numpad9,
++    /// <kbd>+</kbd>
++    NumpadAdd,
++    /// Found on the Microsoft Natural Keyboard.
++    NumpadBackspace,
++    /// <kbd>C</kbd> or <kbd>A</kbd> (All Clear). Also for use with numpads that have a
++    /// <kbd>Clear</kbd> key that is separate from the <kbd>NumLock</kbd> key. On the Mac, the
++    /// numpad <kbd>Clear</kbd> key is encoded as [`NumLock`].
++    ///
++    /// [`NumLock`]: Self::NumLock
++    NumpadClear,
++    /// <kbd>C</kbd> (Clear Entry)
++    NumpadClearEntry,
++    /// <kbd>,</kbd> (thousands separator). For locales where the thousands separator
++    /// is a "." (e.g., Brazil), this key may generate a <kbd>.</kbd>.
++    NumpadComma,
++    /// <kbd>. Del</kbd>. For locales where the decimal separator is "," (e.g.,
++    /// Brazil), this key may generate a <kbd>,</kbd>.
++    NumpadDecimal,
++    /// <kbd>/</kbd>
++    NumpadDivide,
++    NumpadEnter,
++    /// <kbd>=</kbd>
++    NumpadEqual,
++    /// <kbd>#</kbd> on a phone or remote control device. This key is typically found
++    /// below the <kbd>9</kbd> key and to the right of the <kbd>0</kbd> key.
++    NumpadHash,
++    /// <kbd>M</kbd> Add current entry to the value stored in memory.
++    NumpadMemoryAdd,
++    /// <kbd>M</kbd> Clear the value stored in memory.
++    NumpadMemoryClear,
++    /// <kbd>M</kbd> Replace the current entry with the value stored in memory.
++    NumpadMemoryRecall,
++    /// <kbd>M</kbd> Replace the value stored in memory with the current entry.
++    NumpadMemoryStore,
++    /// <kbd>M</kbd> Subtract current entry from the value stored in memory.
++    NumpadMemorySubtract,
++    /// <kbd>*</kbd> on a keyboard. For use with numpads that provide mathematical
++    /// operations (<kbd>+</kbd>, <kbd>-</kbd> <kbd>*</kbd> and <kbd>/</kbd>).
++    ///
++    /// Use `NumpadStar` for the <kbd>*</kbd> key on phones and remote controls.
++    NumpadMultiply,
++    /// <kbd>(</kbd> Found on the Microsoft Natural Keyboard.
++    NumpadParenLeft,
++    /// <kbd>)</kbd> Found on the Microsoft Natural Keyboard.
++    NumpadParenRight,
++    /// <kbd>*</kbd> on a phone or remote control device.
++    ///
++    /// This key is typically found below the <kbd>7</kbd> key and to the left of
++    /// the <kbd>0</kbd> key.
++    ///
++    /// Use <kbd>"NumpadMultiply"</kbd> for the <kbd>*</kbd> key on
++    /// numeric keypads.
++    NumpadStar,
++    /// <kbd>-</kbd>
++    NumpadSubtract,
++    /// <kbd>Esc</kbd> or <kbd>⎋</kbd>
++    Escape,
++    /// <kbd>Fn</kbd> This is typically a hardware key that does not generate a separate code.
++    Fn,
++    /// <kbd>FLock</kbd> or <kbd>FnLock</kbd>. Function Lock key. Found on the Microsoft
++    /// Natural Keyboard.
++    FnLock,
++    /// <kbd>PrtScr SysRq</kbd> or <kbd>Print Screen</kbd>
++    PrintScreen,
++    /// <kbd>Scroll Lock</kbd>
++    ScrollLock,
++    /// <kbd>Pause Break</kbd>
++    Pause,
++    /// Some laptops place this key to the left of the <kbd>↑</kbd> key.
++    ///
++    /// This also the "back" button (triangle) on Android.
++    BrowserBack,
++    BrowserFavorites,
++    /// Some laptops place this key to the right of the <kbd>↑</kbd> key.
++    BrowserForward,
++    /// The "home" button on Android.
++    BrowserHome,
++    BrowserRefresh,
++    BrowserSearch,
++    BrowserStop,
++    /// <kbd>Eject</kbd> or <kbd>⏏</kbd>. This key is placed in the function section on some Apple
++    /// keyboards.
++    Eject,
++    /// Sometimes labelled <kbd>My Computer</kbd> on the keyboard
++    LaunchApp1,
++    /// Sometimes labelled <kbd>Calculator</kbd> on the keyboard
++    LaunchApp2,
++    LaunchMail,
++    MediaPlayPause,
++    MediaSelect,
++    MediaStop,
++    MediaTrackNext,
++    MediaTrackPrevious,
++    /// This key is placed in the function section on some Apple keyboards, replacing the
++    /// <kbd>Eject</kbd> key.
++    Power,
++    Sleep,
++    AudioVolumeDown,
++    AudioVolumeMute,
++    AudioVolumeUp,
++    WakeUp,
++    // Legacy modifier key. Also called "Super" in certain places.
++    Meta,
++    // Legacy modifier key.
++    Hyper,
++    Turbo,
++    Abort,
++    Resume,
++    Suspend,
++    /// Found on Sun’s USB keyboard.
++    Again,
++    /// Found on Sun’s USB keyboard.
++    Copy,
++    /// Found on Sun’s USB keyboard.
++    Cut,
++    /// Found on Sun’s USB keyboard.
++    Find,
++    /// Found on Sun’s USB keyboard.
++    Open,
++    /// Found on Sun’s USB keyboard.
++    Paste,
++    /// Found on Sun’s USB keyboard.
++    Props,
++    /// Found on Sun’s USB keyboard.
++    Select,
++    /// Found on Sun’s USB keyboard.
++    Undo,
++    /// Use for dedicated <kbd>ひらがな</kbd> key found on some Japanese word processing keyboards.
++    Hiragana,
++    /// Use for dedicated <kbd>カタカナ</kbd> key found on some Japanese word processing keyboards.
++    Katakana,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F1,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F2,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F3,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F4,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F5,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F6,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F7,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F8,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F9,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F10,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F11,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F12,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F13,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F14,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F15,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F16,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F17,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F18,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F19,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F20,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F21,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F22,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F23,
++    /// General-purpose function key.
++    /// Usually found at the top of the keyboard.
++    F24,
++    /// General-purpose function key.
++    F25,
++    /// General-purpose function key.
++    F26,
++    /// General-purpose function key.
++    F27,
++    /// General-purpose function key.
++    F28,
++    /// General-purpose function key.
++    F29,
++    /// General-purpose function key.
++    F30,
++    /// General-purpose function key.
++    F31,
++    /// General-purpose function key.
++    F32,
++    /// General-purpose function key.
++    F33,
++    /// General-purpose function key.
++    F34,
++    /// General-purpose function key.
++    F35,
++}
++}

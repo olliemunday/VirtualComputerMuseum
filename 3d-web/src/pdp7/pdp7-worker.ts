@@ -1,4 +1,4 @@
-// Runs the PDP-7 (Unix v0) in a Web Worker for the PDP-7 exhibit (pdp-7.html).
+// Runs the PDP-7 (Unix v0) in a Web Worker for the PDP-7 machine (src/pdp7-machine.ts).
 // The Teletype on the page paces the printer: the worker posts each character the machine prints
 // and the page answers {type:'ttoDone'} when the 33 has finished printing it (10 chars/s).
 // Echo is off: a real 33 prints what you type itself (local copy on the page).

@@ -14,7 +14,7 @@ export type TableScene = {
   eye: THREE.Camera;
   /** The machine itself (not its peripherals): accessories prefer to stand nearer the camera than its front. */
   machine: THREE.Box3;
-  /** Everything mounted for it (machine, peripherals, monitor, speakers, placard). */
+  /** Everything mounted for it (machine, peripherals, monitor, speakers). */
   group: THREE.Box3;
 };
 
@@ -102,12 +102,12 @@ export type Spot = { x: number; z: number; yaw: number; score: number; detail: R
 
 /**
  * A spot for `def`, judged at every 3 cm of the table top by:
- *  - standing in something (the machine, keyboard, a speaker, the placard, another accessory): ruled out unless
+ *  - standing in something (the machine, keyboard, a speaker, another accessory): ruled out unless
  *    nowhere is free;
  *  - being out of the home view, or hidden from it behind something;
  *  - standing further back than the machine's front (the front of the table, beside the keyboard, is preferred);
  *  - for one with `clearance`: how free, in view and seen that much room is to its right, left or in front;
- *  - distance from everything mounted (beside it is best), the right a little preferred (the placard favours the left).
+ *  - distance from everything mounted (beside it is best), the right a little preferred.
  * It is turned 15-25 degrees towards the camera. The cheap tests go first; the best 60 get the sight-line tests.
  */
 export function findSpot(def: Accessory, s: TableScene): Spot {

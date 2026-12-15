@@ -1,0 +1,10 @@
+Atari 1040STF (atari-1040st.glb)
+Original 3D model built for the Virtual Computer Museum. Unofficial museum reproduction.
+
+Trademarks: Atari, the Fuji logo, 1040ST and related names and logos are trademarks of their respective owners. No endorsement is implied.
+
+Textures: baked from our own geometry and from print atlases rendered from fonts (macOS Arial, not shipped) and simple vector shapes. No photograph pixels are used in any texture. Photographs and manuals were used only for measurement and colour reference (see the model's credits.txt).
+
+Logos:
+- Fuji logo and ATARI wordmark from AtariFuji.svg, Wikimedia Commons, CC0.
+- ST logo from Atari_ST_logo-01.svg, Wikimedia Commons, public domain.

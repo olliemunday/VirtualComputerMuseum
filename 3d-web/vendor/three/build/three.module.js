@@ -14601,7 +14601,8 @@ const UniformsLib = {
 		} },
 
 		ltc_1: { value: null },
-		ltc_2: { value: null }
+		ltc_2: { value: null },
+		tvLightMap: { value: null }   // Computeum patch: the TV's picture, read by the textured area light (src/tv-light.ts)
 
 	},
 
@@ -29011,6 +29012,17 @@ class WebGLRenderer {
 
 		this.toneMapping = NoToneMapping;
 		this.toneMappingExposure = 1.0;
+		// Computeum patch (as in later three.js): size of the transmission pass's buffer, relative to the canvas.
+		this.transmissionResolutionScale = 1.0;
+		// Computeum patch: MSAA samples of the transmission pass's buffer (three.js uses 4).
+		this.transmissionSamples = 4;
+		// Computeum patch: draw the transmission pass only around the transmissive objects (see renderTransmissionPass).
+		this.transmissionScissor = false;
+		this.transmissionScissorPad = 0.06;
+		this.transmissionClearLevel = 1;
+		// Computeum patch: called with the current render target once the opaque objects are drawn, before the see-through ones.
+		this.afterOpaque = null;
+		const _scissorCorner = new Vector4();
 
 		// internal properties
 
@@ -30308,6 +30320,7 @@ class WebGLRenderer {
 			if ( viewport ) state.viewport( _currentViewport.copy( viewport ) );
 
 			if ( opaqueObjects.length > 0 ) renderObjects( opaqueObjects, scene, camera );
+			if ( _this.afterOpaque !== null ) _this.afterOpaque( _currentRenderTarget );   // Computeum patch (src/post.ts: depth without the see-through parts)
 			if ( transmissiveObjects.length > 0 ) renderObjects( transmissiveObjects, scene, camera );
 			if ( transparentObjects.length > 0 ) renderObjects( transparentObjects, scene, camera );
 
@@ -30318,6 +30331,72 @@ class WebGLRenderer {
 			state.buffers.color.setMask( true );
 
 			state.setPolygonOffset( false );
+
+		}
+
+		// Computeum patch helpers (transmissionScissor).
+		const _transmissionList = [], _transmissionObjectRects = [], _transmissionClear = new Color();
+
+		/** A render item's screen rectangle in pixels of a w x h target, [x0, y0, x1, y1], padded; null if it reaches behind the camera. */
+		function screenRect( item, camera, w, h, pad ) {
+
+			const geometry = item.geometry, object = item.object;
+			if ( geometry.boundingBox === null ) geometry.computeBoundingBox();
+			const bb = geometry.boundingBox;
+			let minX = Infinity, minY = Infinity, maxX = - Infinity, maxY = - Infinity;
+			for ( let c = 0; c < 8; c ++ ) {
+
+				_scissorCorner.set( c & 1 ? bb.max.x : bb.min.x, c & 2 ? bb.max.y : bb.min.y, c & 4 ? bb.max.z : bb.min.z, 1 )
+					.applyMatrix4( object.matrixWorld ).applyMatrix4( camera.matrixWorldInverse ).applyMatrix4( camera.projectionMatrix );
+				if ( _scissorCorner.w <= 0 ) return null;
+				const x = _scissorCorner.x / _scissorCorner.w, y = _scissorCorner.y / _scissorCorner.w;
+				if ( x < minX ) minX = x; if ( x > maxX ) maxX = x;
+				if ( y < minY ) minY = y; if ( y > maxY ) maxY = y;
+
+			}
+			return [
+				Math.max( 0, Math.floor( ( minX * 0.5 + 0.5 ) * w ) - pad ), Math.max( 0, Math.floor( ( minY * 0.5 + 0.5 ) * h ) - pad ),
+				Math.min( w, Math.ceil( ( maxX * 0.5 + 0.5 ) * w ) + pad ), Math.min( h, Math.ceil( ( maxY * 0.5 + 0.5 ) * h ) + pad )
+			];
+
+		}
+
+		/** Padded screen rectangles of the transmissive objects, overlapping ones merged; null when one covers everything. */
+		function transmissionScreenRects( transmissiveObjects, camera, target ) {
+
+			const w = target.width, h = target.height, pad = Math.ceil( Math.max( w, h ) * _this.transmissionScissorPad );
+			const rects = [];
+			for ( let i = 0, l = transmissiveObjects.length; i < l; i ++ ) {
+
+				const r = screenRect( transmissiveObjects[ i ], camera, w, h, pad );
+				if ( r === null ) return null;
+				if ( r[ 2 ] > r[ 0 ] && r[ 3 ] > r[ 1 ] ) rects.push( r );
+
+			}
+			for ( let merged = true; merged; ) {
+
+				merged = false;
+				for ( let i = 0; i < rects.length && ! merged; i ++ ) for ( let j = i + 1; j < rects.length; j ++ ) {
+
+					const a = rects[ i ], b = rects[ j ];
+					if ( a[ 0 ] < b[ 2 ] && a[ 2 ] > b[ 0 ] && a[ 1 ] < b[ 3 ] && a[ 3 ] > b[ 1 ] ) {
+
+						a[ 0 ] = Math.min( a[ 0 ], b[ 0 ] ); a[ 1 ] = Math.min( a[ 1 ], b[ 1 ] ); a[ 2 ] = Math.max( a[ 2 ], b[ 2 ] ); a[ 3 ] = Math.max( a[ 3 ], b[ 3 ] );
+						rects.splice( j, 1 );
+						merged = true;
+						break;
+
+					}
+
+				}
+
+			}
+			// Close up the rectangles cover most of the buffer, so there is little to save, and the scissored pass there
+			// leaves the see-through part blank: draw it whole.
+			let area = 0;
+			for ( const r of rects ) area += ( r[ 2 ] - r[ 0 ] ) * ( r[ 3 ] - r[ 1 ] );
+			if ( area > 0.4 * w * h ) return null;
+			return rects;
 
 		}
 
@@ -30357,18 +30436,30 @@ class WebGLRenderer {
 			}
 
 			const transmissionRenderTarget = currentRenderState.state.transmissionRenderTarget[ camera.id ];
+			if ( transmissionRenderTarget.samples !== _this.transmissionSamples ) {
+
+				transmissionRenderTarget.dispose();
+				transmissionRenderTarget.samples = _this.transmissionSamples;
+
+			}
 
 			const activeViewport = camera.viewport || _currentViewport;
-			transmissionRenderTarget.setSize( activeViewport.z, activeViewport.w );
+			transmissionRenderTarget.setSize( Math.max( 1, Math.floor( activeViewport.z * _this.transmissionResolutionScale ) ), Math.max( 1, Math.floor( activeViewport.w * _this.transmissionResolutionScale ) ) );
 
 			//
+
+			// Computeum patch: only the parts of the buffer behind the transmissive objects are ever read, so with
+			// transmissionScissor the opaque objects are drawn into one padded screen rectangle per transmissive object
+			// (overlapping ones merged; padding transmissionScissorPad of the larger side, for blur and refraction
+			// reaching past their edges), and into each only the objects whose screen box overlaps it.
+			const transmissionRects = _this.transmissionScissor === true ? transmissionScreenRects( transmissiveObjects, camera, transmissionRenderTarget ) : null;
 
 			const currentRenderTarget = _this.getRenderTarget();
 			_this.setRenderTarget( transmissionRenderTarget );
 
 			_this.getClearColor( _currentClearColor );
 			_currentClearAlpha = _this.getClearAlpha();
-			if ( _currentClearAlpha < 1 ) _this.setClearColor( 0xffffff, 0.5 );
+			if ( _currentClearAlpha < 1 ) _this.setClearColor( _transmissionClear.setScalar( _this.transmissionClearLevel ), 0.5 );
 
 			_this.clear();
 
@@ -30388,12 +30479,55 @@ class WebGLRenderer {
 
 			if ( _clippingEnabled === true ) clipping.setGlobalState( _this.clippingPlanes, camera );
 
-			renderObjects( opaqueObjects, scene, camera );
+			if ( transmissionRects === null ) {
+
+				renderObjects( opaqueObjects, scene, camera );
+
+			} else {
+
+				const w = transmissionRenderTarget.width, h = transmissionRenderTarget.height;
+				_transmissionObjectRects.length = 0;
+				for ( let i = 0, l = opaqueObjects.length; i < l; i ++ ) _transmissionObjectRects.push( screenRect( opaqueObjects[ i ], camera, w, h, 0 ) );
+				// An object covering a large part of the buffer (the table) is drawn once over all of it: the blurred
+				// and refracted samples reach past the padded rectangles, and the empty buffer there is not the table.
+				_transmissionList.length = 0;
+				for ( let i = 0, l = opaqueObjects.length; i < l; i ++ ) {
+
+					const o = _transmissionObjectRects[ i ];
+					if ( o !== null && ( o[ 2 ] - o[ 0 ] ) * ( o[ 3 ] - o[ 1 ] ) > 0.3 * w * h ) {
+
+						_transmissionList.push( opaqueObjects[ i ] );
+						_transmissionObjectRects[ i ] = false;
+
+					}
+
+				}
+				if ( _transmissionList.length > 0 ) renderObjects( _transmissionList, scene, camera );
+				for ( const r of transmissionRects ) {
+
+					_transmissionList.length = 0;
+					for ( let i = 0, l = opaqueObjects.length; i < l; i ++ ) {
+
+						const o = _transmissionObjectRects[ i ];
+						if ( o === false ) continue;
+						if ( o === null || ( o[ 0 ] < r[ 2 ] && o[ 2 ] > r[ 0 ] && o[ 1 ] < r[ 3 ] && o[ 3 ] > r[ 1 ] ) ) _transmissionList.push( opaqueObjects[ i ] );
+
+					}
+					state.scissor( _currentScissor.set( r[ 0 ], r[ 1 ], r[ 2 ] - r[ 0 ], r[ 3 ] - r[ 1 ] ) );
+					state.setScissorTest( true );
+					renderObjects( _transmissionList, scene, camera );
+
+				}
+				state.setScissorTest( false );
+
+			}
 
 			textures.updateMultisampleRenderTarget( transmissionRenderTarget );
 			textures.updateRenderTargetMipmap( transmissionRenderTarget );
 
-			if ( extensions.has( 'WEBGL_multisampled_render_to_texture' ) === false ) { // see #28131
+			// Computeum patch: without MSAA the back faces would be drawn into the texture they sample (a feedback
+			// loop WebGL rejects), so that step is skipped.
+			if ( extensions.has( 'WEBGL_multisampled_render_to_texture' ) === false && transmissionRenderTarget.samples > 0 ) { // see #28131
 
 				let renderTargetNeedsUpdate = false;
 
@@ -30433,6 +30567,7 @@ class WebGLRenderer {
 
 			}
 
+			transmissionRenderTarget.scissorTest = false;
 			_this.setRenderTarget( currentRenderTarget );
 
 			_this.setClearColor( _currentClearColor, _currentClearAlpha );
@@ -30586,6 +30721,7 @@ class WebGLRenderer {
 				uniforms.rectAreaLights.value = lights.state.rectArea;
 				uniforms.ltc_1.value = lights.state.rectAreaLTC1;
 				uniforms.ltc_2.value = lights.state.rectAreaLTC2;
+				uniforms.tvLightMap.value = _this.tvLightMap || null;   // Computeum patch
 				uniforms.pointLights.value = lights.state.point;
 				uniforms.pointLightShadows.value = lights.state.pointShadow;
 				uniforms.hemisphereLights.value = lights.state.hemi;

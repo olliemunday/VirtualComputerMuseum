@@ -1,0 +1,17 @@
+BBC Micro Model B + Cumana flat dual disc drive (bbc-micro-model-b.glb)
+Original 3D model built for the Virtual Computer Museum. Unofficial museum reproduction.
+
+Trademarks: BBC, the BBC owl mark, Acorn, BBC Microcomputer, Cumana and related names and logos are trademarks of their respective owners. No endorsement is implied.
+
+Textures: baked from our own geometry and from print atlases rendered from fonts and simple vector shapes. No photograph pixels are used in any texture. The owl, fascia text, key legends, rear-plate text and Cumana labels are our own redraws. Photographs (Wikimedia Commons public domain / CC0 / CC BY / CC BY-SA, see the model's credits.txt) were used only for measurement and colour sampling.
+
+Reference supplied by the user: the Cumana rear panel layout, sizes and colours come from the user's own photo of a Cumana drive. The rear label and the CUMANA ring logo are redrawn as our own vectors.
+
+Key layout data: key centres taken from github.com/dbhq-uk/bbc-keyboard (KiCad PCB).
+  MIT License. Copyright (c) 2023 Dominic Beesley.
+  Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Fonts used to render the printed text (the fonts themselves are not shipped):
+- Inter, Copyright (c) 2016 The Inter Project Authors, SIL Open Font License 1.1.
+- Source Serif 4, Copyright 2014-2021 Adobe, with Reserved Font Name 'Source', SIL Open Font License 1.1.

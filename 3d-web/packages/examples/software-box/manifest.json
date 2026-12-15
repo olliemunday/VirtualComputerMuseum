@@ -1,0 +1,64 @@
+{
+  "format": "computeum-package",
+  "version": 1,
+  "api": 1,
+  "id": "example-software-box",
+  "name": "Software Box",
+  "author": "Example",
+  "description": "A retail software box with a guide book and a CD in a paper sleeve. The carton walls, lid, guide and sleeve are images in the package (art/*.png): swap them for any title. Open the lid, take out the sleeve, slide out the CD and take it.",
+  "model": "model.glb",
+  "nodes": {
+    "box": "SoftwareBox",
+    "lid": "SoftwareBox_Lid",
+    "flapL": "SoftwareBox_DustFlap_L",
+    "flapR": "SoftwareBox_DustFlap_R",
+    "book": "SoftwareBox_Book",
+    "sleeve": "SoftwareBox_CDSleeve",
+    "cd": "SoftwareBox_CD",
+    "front": "SoftwareBox_Front",
+    "back": "SoftwareBox_Back",
+    "left": "SoftwareBox_Left",
+    "right": "SoftwareBox_Right",
+    "top": "SoftwareBox_Top",
+    "bottom": "SoftwareBox_Bottom",
+    "book_front": "SoftwareBox_Book_Front",
+    "book_back": "SoftwareBox_Book_Back",
+    "book_spine": "SoftwareBox_Book_Spine",
+    "sleeve_front": "SoftwareBox_Sleeve_Front",
+    "sleeve_back": "SoftwareBox_Sleeve_Back",
+    "disc": "SoftwareBox_CD_Label"
+  },
+  "media": [
+    {
+      "id": "cd",
+      "kind": "cd",
+      "label": "CD-ROM",
+      "node": "cd",
+      "model": "own"
+    }
+  ],
+  "assets": {
+    "front": "art/front.png",
+    "back": "art/back.png",
+    "left": "art/left.png",
+    "right": "art/right.png",
+    "top": "art/top.png",
+    "bottom": "art/bottom.png",
+    "book_front": "art/book_front.png",
+    "book_back": "art/book_back.png",
+    "book_spine": "art/book_spine.png",
+    "sleeve_front": "art/sleeve_front.png",
+    "sleeve_back": "art/sleeve_back.png",
+    "disc": "art/disc.png"
+  },
+  "script": "main.js",
+  "footprint": {
+    "w": 0.203,
+    "d": 0.051,
+    "h": 0.254
+  },
+  "clearance": {
+    "w": 0.34,
+    "d": 0.29
+  }
+}

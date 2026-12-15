@@ -83,10 +83,23 @@ static void log_cb(enum retro_log_level level, const char* fmt, ...)
 static struct retro_vfs_interface web_vfs;
 #endif
 
+/* The core's disk control (libretro_host_interface.cpp DiskControl*): how the page's CD slot swaps discs. */
+static struct retro_disk_control_callback disk_ctl;
+static bool have_disk_ctl;
+
 static bool env_cb(unsigned cmd, void* data)
 {
   switch (cmd)
   {
+    case RETRO_ENVIRONMENT_GET_DISK_CONTROL_INTERFACE_VERSION:
+      *(unsigned*)data = 1;
+      return true;
+    case RETRO_ENVIRONMENT_SET_DISK_CONTROL_EXT_INTERFACE:
+    case RETRO_ENVIRONMENT_SET_DISK_CONTROL_INTERFACE:
+      /* The ext struct starts with the same seven callbacks. */
+      memcpy(&disk_ctl, data, sizeof(disk_ctl));
+      have_disk_ctl = true;
+      return true;
     case RETRO_ENVIRONMENT_GET_LOG_INTERFACE:
       ((struct retro_log_callback*)data)->log = log_cb;
       return true;
@@ -503,16 +516,110 @@ EM_JS(void, js_speed, (int percent), {
     workerApi.reportSpeed(percent);
 });
 
+/* ---- the CD slot (3d-web/src/media/psx-cd-swap.ts through workerApi.media): the next command, taken
+   once (1 insert the disc named into buf, 2 take the disc out; 0 none), and its result (1 done, 0 the
+   core could not open the image). */
+EM_JS(int, js_take_disc, (char* buf, int len), {
+  var m = workerApi.media;
+  var c = m && m.takeDisc ? m.takeDisc() : null;
+  if (!c)
+    return 0;
+  var b = new TextEncoder().encode(c.name || "");
+  var n = Math.min(b.length, len - 1);
+  HEAPU8.set(b.subarray(0, n), buf);
+  HEAPU8[buf + n] = 0;
+  return c.action;
+});
+EM_JS(void, js_disc_done, (int action, int ok), {
+  if (workerApi.media && workerApi.media.discDone)
+    workerApi.media.discDone(action, ok);
+});
+
+/* No disc has been in since power on: a disc put in now resets the console, so it boots (the
+   shell would only show the disc in its CD player). A swap (a disc was in before) does not. */
+static bool had_disc;
+
+static bool disc_insert(const char* path)
+{
+  if (!have_disk_ctl)
+    return false;
+  disk_ctl.set_eject_state(true);
+  unsigned n = disk_ctl.get_num_images();
+  if (n == 0)
+  {
+    if (!disk_ctl.add_image_index())
+      return false;
+    n = disk_ctl.get_num_images();
+  }
+  struct retro_game_info gi;
+  memset(&gi, 0, sizeof(gi));
+  gi.path = path;
+  if (!disk_ctl.replace_image_index(n - 1, &gi) || !disk_ctl.set_image_index(n - 1))
+    return false;
+  if (!disk_ctl.set_eject_state(false))
+  {
+    disk_ctl.set_eject_state(true); /* left empty, as a refused image leaves the drive */
+    return false;
+  }
+  return true;
+}
+
+/* Runs a waiting CD command. `started`: frames have run (a disc before the first frame just boots). */
+static void web_poll_disc(bool started)
+{
+  char name[1024];
+  const int action = js_take_disc(name, sizeof(name));
+  if (action == 1)
+  {
+    const bool ok = disc_insert(name);
+    fprintf(stderr, "disc: %s %s\n", ok ? "inserted" : "could not open", name);
+    if (ok && started && !had_disc)
+      retro_reset();
+    if (ok)
+      had_disc = true;
+    js_disc_done(1, ok ? 1 : 0);
+  }
+  else if (action == 2)
+  {
+    if (have_disk_ctl)
+      disk_ctl.set_eject_state(true);
+    js_disc_done(2, 1);
+  }
+}
+
 /* ---- disks: libretro VFS over workerApi.disks, for files that are not in the Emscripten FS.
    The core's hybrid VFS (dep/libretro-common/vfs/vfs_hybrid.c, built with VFS_HYBRID_SANDBOXED=1)
    tries the local file first and falls back here, so a .cue in MEMFS can name a .bin that is read
-   in pieces from the page's chunked disk. A path matches a disk by its last component. */
-EM_JS(int, js_disk_open, (const char* name), {
+   in pieces from the page's chunked disk. A path matches a disk by its whole name, else by its last
+   component: a library disc's files are disks named m-<id>-<file>/<name> (shared.ts mediaDiskName), so
+   a .cue at m-<id>-0/game.cue names its track as m-<id>-0/game.bin while the disk is m-<id>-1/game.bin.
+   Disks of the same item win, then any, then the same name in another case (cue sheets often differ). */
+EM_JS(int, js_disk_open, (const char* path), {
   var d = workerApi.disks;
-  var n = UTF8ToString(name);
-  if (!d || !d.names || d.names().indexOf(n) < 0)
+  if (!d || !d.names)
     return -1;
-  return d.open(n);
+  var names = d.names();
+  var p = UTF8ToString(path);
+  if (p.indexOf("://") >= 0)
+    p = p.slice(p.indexOf("://") + 3);
+  if (p.slice(0, 2) == "./")
+    p = p.slice(2);
+  while (p.charAt(0) == "/")
+    p = p.slice(1);
+  if (names.indexOf(p) >= 0)
+    return d.open(p);
+  var last = function(s) { return s.slice(s.lastIndexOf("/") + 1); };
+  var base = last(p);
+  var slash = p.indexOf("/");
+  var dir = slash > 0 ? p.slice(0, slash) : "";
+  var item = dir ? dir.slice(0, dir.lastIndexOf("-") + 1) : null;
+  var pick = names.filter(function(n) { return last(n) === base; });
+  if (!pick.length)
+    pick = names.filter(function(n) { return last(n).toLowerCase() === base.toLowerCase(); });
+  if (!pick.length)
+    return -1;
+  var same = item ? pick.filter(function(n) { return n.indexOf(item) === 0; }) : [];
+  return d.open((same.length ? same : pick)[0]);
 });
 EM_JS(double, js_disk_size, (int id), { return workerApi.disks.size(id); });
 EM_JS(int, js_disk_read, (int id, void* p, double offset, int len), { return workerApi.disks.read(id, p, offset, len); });
@@ -528,14 +635,6 @@ struct retro_vfs_file_handle
   char* path;
 };
 
-static const char* base_name(const char* path)
-{
-  const char* s = strrchr(path, '/');
-  if (strstr(path, "://"))
-    path = strstr(path, "://") + 3;
-  return s ? s + 1 : path;
-}
-
 static const char* vfs_get_path(struct retro_vfs_file_handle* h) { return h->path; }
 
 static struct retro_vfs_file_handle* vfs_open(const char* path, unsigned mode, unsigned hints)
@@ -543,7 +642,7 @@ static struct retro_vfs_file_handle* vfs_open(const char* path, unsigned mode, u
   (void)hints;
   if (!path || (mode & RETRO_VFS_FILE_ACCESS_WRITE))
     return NULL;
-  const int id = js_disk_open(base_name(path));
+  const int id = js_disk_open(path);
   if (id < 0)
     return NULL;
   struct retro_vfs_file_handle* h = (struct retro_vfs_file_handle*)calloc(1, sizeof(*h));
@@ -604,7 +703,7 @@ static int vfs_stat(const char* path, int32_t* size)
 {
   if (!path)
     return 0;
-  const int id = js_disk_open(base_name(path));
+  const int id = js_disk_open(path);
   if (id < 0)
     return 0;
   if (size)
@@ -676,6 +775,7 @@ int main(int argc, char** argv)
   {
     while (web_poll_input())
       ; /* take every queued key event */
+    web_poll_disc(frame > 0);
     if (js_consume_reset())
       retro_reset(); /* the reset button: a hard reset, as the console's own */
     audio_frames = 0;

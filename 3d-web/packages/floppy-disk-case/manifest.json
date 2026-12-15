@@ -1,0 +1,194 @@
+{
+  "format": "computeum-package",
+  "version": 1,
+  "api": 1,
+  "id": "floppy-disk-case",
+  "name": "Floppy Disk Case",
+  "year": 1990,
+  "author": "Virtual Computer Museum",
+  "category": "generic",
+  "description": "An empty hinged case for 3.5\" floppy disks, with 22 places. Open it, hold a floppy and aim at the case to put it in.",
+  "model": "model/floppy-disk-case.glb",
+  "nodes": {
+    "lid": "FloppyCase_Case_Lid",
+    "d1": "FloppyCase_Disk_1",
+    "d2": "FloppyCase_Disk_2",
+    "d3": "FloppyCase_Disk_3",
+    "d4": "FloppyCase_Disk_4",
+    "d5": "FloppyCase_Disk_5",
+    "d6": "FloppyCase_Disk_6",
+    "d7": "FloppyCase_Disk_7",
+    "d8": "FloppyCase_Disk_8",
+    "d9": "FloppyCase_Disk_9",
+    "d10": "FloppyCase_Disk_10",
+    "d11": "FloppyCase_Disk_11",
+    "d12": "FloppyCase_Disk_12",
+    "d13": "FloppyCase_Disk_13",
+    "d14": "FloppyCase_Disk_14",
+    "d15": "FloppyCase_Disk_15",
+    "d16": "FloppyCase_Disk_16",
+    "d17": "FloppyCase_Disk_17",
+    "d18": "FloppyCase_Disk_18",
+    "d19": "FloppyCase_Disk_19",
+    "d20": "FloppyCase_Disk_20",
+    "d21": "FloppyCase_Disk_21",
+    "d22": "FloppyCase_Disk_22"
+  },
+  "media": [
+    {
+      "id": "d1",
+      "kind": "floppy-3.5",
+      "label": "Disk 1",
+      "node": "d1",
+      "look": "item"
+    },
+    {
+      "id": "d2",
+      "kind": "floppy-3.5",
+      "label": "Disk 2",
+      "node": "d2",
+      "look": "item"
+    },
+    {
+      "id": "d3",
+      "kind": "floppy-3.5",
+      "label": "Disk 3",
+      "node": "d3",
+      "look": "item"
+    },
+    {
+      "id": "d4",
+      "kind": "floppy-3.5",
+      "label": "Disk 4",
+      "node": "d4",
+      "look": "item"
+    },
+    {
+      "id": "d5",
+      "kind": "floppy-3.5",
+      "label": "Disk 5",
+      "node": "d5",
+      "look": "item"
+    },
+    {
+      "id": "d6",
+      "kind": "floppy-3.5",
+      "label": "Disk 6",
+      "node": "d6",
+      "look": "item"
+    },
+    {
+      "id": "d7",
+      "kind": "floppy-3.5",
+      "label": "Disk 7",
+      "node": "d7",
+      "look": "item"
+    },
+    {
+      "id": "d8",
+      "kind": "floppy-3.5",
+      "label": "Disk 8",
+      "node": "d8",
+      "look": "item"
+    },
+    {
+      "id": "d9",
+      "kind": "floppy-3.5",
+      "label": "Disk 9",
+      "node": "d9",
+      "look": "item"
+    },
+    {
+      "id": "d10",
+      "kind": "floppy-3.5",
+      "label": "Disk 10",
+      "node": "d10",
+      "look": "item"
+    },
+    {
+      "id": "d11",
+      "kind": "floppy-3.5",
+      "label": "Disk 11",
+      "node": "d11",
+      "look": "item"
+    },
+    {
+      "id": "d12",
+      "kind": "floppy-3.5",
+      "label": "Disk 12",
+      "node": "d12",
+      "look": "item"
+    },
+    {
+      "id": "d13",
+      "kind": "floppy-3.5",
+      "label": "Disk 13",
+      "node": "d13",
+      "look": "item"
+    },
+    {
+      "id": "d14",
+      "kind": "floppy-3.5",
+      "label": "Disk 14",
+      "node": "d14",
+      "look": "item"
+    },
+    {
+      "id": "d15",
+      "kind": "floppy-3.5",
+      "label": "Disk 15",
+      "node": "d15",
+      "look": "item"
+    },
+    {
+      "id": "d16",
+      "kind": "floppy-3.5",
+      "label": "Disk 16",
+      "node": "d16",
+      "look": "item"
+    },
+    {
+      "id": "d17",
+      "kind": "floppy-3.5",
+      "label": "Disk 17",
+      "node": "d17",
+      "look": "item"
+    },
+    {
+      "id": "d18",
+      "kind": "floppy-3.5",
+      "label": "Disk 18",
+      "node": "d18",
+      "look": "item"
+    },
+    {
+      "id": "d19",
+      "kind": "floppy-3.5",
+      "label": "Disk 19",
+      "node": "d19",
+      "look": "item"
+    },
+    {
+      "id": "d20",
+      "kind": "floppy-3.5",
+      "label": "Disk 20",
+      "node": "d20",
+      "look": "item"
+    },
+    {
+      "id": "d21",
+      "kind": "floppy-3.5",
+      "label": "Disk 21",
+      "node": "d21",
+      "look": "item"
+    },
+    {
+      "id": "d22",
+      "kind": "floppy-3.5",
+      "label": "Disk 22",
+      "node": "d22",
+      "look": "item"
+    }
+  ],
+  "script": "script/main.js"
+}

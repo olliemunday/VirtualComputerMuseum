@@ -109,6 +109,7 @@ fn ascii(code: u32, shift: bool, ctrl: bool) -> Option<u8> {
         0x35 | 0x135 => pair(b'/', b'?'),
         0x37 => b'*',
         0x39 => b' ',
+        0x73 => pair(b':', b'*'), // IntlRo: the Apple II keyboard's own ':' key (3d-web APPLE_II_KEY_NAMES)
         0x4a => b'-',
         0x4e => b'+',
         0x14b => 0x08, // Left
@@ -143,5 +144,13 @@ mod tests {
         assert_eq!(k.buttons(), 1);
         k.event(0x138, true);
         assert_eq!(k.buttons(), 3);
+    }
+
+    #[test]
+    fn apple_ii_colon_key() {
+        let mut k = Keyboard::default();
+        assert_eq!(k.event(0x73, true), Some(b':'));
+        k.event(0x2a, true);
+        assert_eq!(k.event(0x73, true), Some(b'*'));
     }
 }

@@ -20,7 +20,45 @@ export type FloppyDrives = {
   dispose(): void;
 };
 
-type Btn = { node: THREE.Object3D; rest: THREE.Vector3; press: number };
+type Btn = {
+  node: THREE.Object3D; rest: THREE.Vector3; press: number;
+  pop: number;                       // 0 = flush (empty drive), 1 = stuck out (disk in)
+  flap: Flap | null; flapOpen: number; // the disk door: 0 shut, 1 swung all the way in
+};
+type Flap = { node: THREE.Object3D; hinge: THREE.Vector3; rest: THREE.Vector3 };
+
+const POP_DEPTH = 0.0025;   // m: the eject button stands this far out while a disk is in
+const POP_SECONDS = 0.25;
+const FLAP_ANGLE = 1.2;     // rad: how far the door swings in (hinged along its top edge)
+const FLAP_SECONDS = 0.22;
+
+/**
+ * What the media scene says about a drive, keyed by its EjectButton node, or a Disk II's latch (media/drive-parts.ts sets
+ * it): a disk is all the way in, its door is open (a disk going in or out), a held disk is aimed at it.
+ */
+export type DriveState = { disk: boolean; flap: boolean; aim: boolean };
+export const driveState = new WeakMap<THREE.Object3D, DriveState>();
+export function setDriveState(button: THREE.Object3D, s: Partial<DriveState>) {
+  const cur = driveState.get(button) ?? { disk: false, flap: false, aim: false };
+  driveState.set(button, { ...cur, ...s });
+}
+
+/** The flap's hinge: the top edge of its door, mid-width, in the flap node's own frame. */
+function flapOf(drive: THREE.Object3D): Flap | null {
+  const node = named(drive, 'Shutter');
+  if (!node) return null;
+  node.updateWorldMatrix(true, true);
+  const inv = node.matrixWorld.clone().invert();
+  const box = new THREE.Box3();
+  node.traverse((o) => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    m.geometry.computeBoundingBox();
+    box.union(m.geometry.boundingBox!.clone().applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld)));
+  });
+  if (box.isEmpty()) return null;
+  return { node, rest: node.position.clone(), hinge: new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2) };
+}
 
 export function initFloppyDrives(tower: Tower, camera: THREE.Camera, canvas: HTMLCanvasElement,
   onEject: (drive: number) => void): FloppyDrives {
@@ -36,7 +74,7 @@ export function initFloppyDrives(tower: Tower, camera: THREE.Camera, canvas: HTM
     if (!b) {
       const node = named(d, 'EjectButton');
       if (!node) return null;
-      b = { node, rest: node.position.clone(), press: 0 };
+      b = { node, rest: node.position.clone(), press: 0, pop: 0, flap: flapOf(d), flapOpen: 0 };
       buttons.set(d, b);
     }
     return b;
@@ -115,19 +153,37 @@ export function initFloppyDrives(tower: Tower, camera: THREE.Camera, canvas: HTM
       for (const i of [0, 1]) {
         const b = button(i);
         if (!b) continue;
+        const st = driveState.get(b.node);
         const want = pressed?.drive === i ? 1 : 0;
-        if (b.press === want) continue;
-        b.press = want > b.press ? Math.min(b.press + dt / PRESS_SECONDS, 1) : Math.max(b.press - dt / PRESS_SECONDS, 0);
-        b.node.position.copy(b.rest).z -= PRESS_DEPTH * b.press;   // the drive's front is +z in its own frame
-        b.node.updateMatrixWorld(true);
-        version++;
+        const step = (v: number, to: number, secs: number) => (to > v ? Math.min(v + dt / secs, 1) : Math.max(v - dt / secs, 0));
+        const wantPop = st?.disk ? 1 : 0, wantFlap = st?.flap ? 1 : 0;
+        if (b.press !== want || b.pop !== wantPop) {
+          b.press = step(b.press, want, PRESS_SECONDS);
+          b.pop = step(b.pop, wantPop, POP_SECONDS);
+          // The drive's front is +z in its own frame: a disk in stands the button out, a press sinks it.
+          b.node.position.copy(b.rest).z += POP_DEPTH * b.pop - PRESS_DEPTH * b.press;
+          b.node.updateMatrixWorld(true);
+          version++;
+        }
+        const f = b.flap;
+        if (f && b.flapOpen !== wantFlap) {
+          b.flapOpen = step(b.flapOpen, wantFlap, FLAP_SECONDS);
+          const e = b.flapOpen * b.flapOpen * (3 - 2 * b.flapOpen);   // ease in and out
+          f.node.quaternion.setFromAxisAngle(new THREE.Vector3(1, 0, 0), FLAP_ANGLE * e);   // bottom edge swings in (-z)
+          f.node.position.copy(f.rest).add(f.hinge).sub(f.hinge.clone().applyQuaternion(f.node.quaternion));
+          f.node.updateMatrixWorld(true);
+          version++;
+        }
       }
     },
     get version() { return version; },
     dispose() {
       listeners.abort();
       if (hover) canvas.style.cursor = '';
-      for (const b of buttons.values()) b.node.position.copy(b.rest);
+      for (const b of buttons.values()) {
+        b.node.position.copy(b.rest);
+        if (b.flap) { b.flap.node.quaternion.identity(); b.flap.node.position.copy(b.flap.rest); }
+      }
     },
   };
 }

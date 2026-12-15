@@ -183,6 +183,113 @@ export function clearGlossParts(root: THREE.Object3D, materialNames: string[], e
 }
 
 /**
+ * Clear, thin, polished plastic drawn straight over what is already on screen behind it, instead of through
+ * three.js's transmission pass (which redraws the scene into a buffer every frame: ~2 ms per frame on the
+ * G4 at 3024x1800 while any such part is in view). For parts with no thickness or roughness the result is
+ * nearly the same: what is behind, dimmed by the Fresnel reflectance, plus the reflections.
+ *
+ * Fitted against the transmission look (G4 mouse and speaker shells): the reflections are added in display
+ * space through a soft curve (`reflect`), standing in for the tone mapping they would share with the scene
+ * behind, and what is behind is dimmed by `darken` x the Fresnel reflectance. three.js tone-maps the backdrop
+ * a second time when seen through transmission, so a clear edge in front of it showed as a darker band; a
+ * larger `darken` keeps that look (the G4 display's acrylic rim).
+ */
+/**
+ * How much the renderer's exposure is scaled for the chosen tone mapping (Graphics > Tone mapping, main.ts), so
+ * the screen glass's reflections stay as tuned. Read when the shaders compile; a tone mapping change recompiles them.
+ */
+let toneExposureScale = 1;
+export function setToneExposureScale(s: number) { toneExposureScale = s; }
+
+/** `milk`: share of white the plastic lays over what is behind (a frosted, milky skin); `soft`: blur its reflections. */
+export function screenGlassParts(roots: THREE.Object3D[],
+  parts: { material: string; darken?: number; reflect?: number; milk?: number; soft?: { blur: number; tapRoughness: number; edge: number } }[]) {
+  for (const root of roots) root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const convert = (old: THREE.Material) => {
+      const spec = parts.find((p) => p.material === old.name);
+      if (!spec || !(old as THREE.MeshPhysicalMaterial).isMeshPhysicalMaterial) return old;
+      return overlayGlass(old as THREE.MeshPhysicalMaterial, spec.darken ?? 0.45, spec.reflect ?? 1.5, spec.soft, spec.milk ?? 0);
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(convert) : convert(mesh.material);
+  });
+}
+
+/**
+ * The glass in front of a CRT, drawn as an overlay (as screenGlassParts) instead of through transmission.
+ * Transmission samples the picture from a mip-mapped copy of the scene, blurred by the glass's roughness by
+ * a whole mip level or so: on a 1x display that smears text on the tube past reading (2x hides most of it).
+ * Clear tube glass barely refracts, so the overlay looks the same with the picture sharp. Matched by mesh
+ * name (`names`, or any name containing "glass"); only see-through physical materials are converted.
+ */
+/**
+ * CRT tube glass reflections: soft and diffuse (curve, dust, anti-glare etch). Rough PMREM reads tiny, blocky
+ * mip levels of the room, so the blur is done by many taps from a smoother level instead (see GLASS_BLUR_GLSL).
+ * `blur`: cone half-width (radians-ish); `tapRoughness`: pre-blur of each tap; `edge`: reflection left at grazing edges.
+ */
+const CRT_GLASS = { roughness: 0.3, blur: 0.55, tapRoughness: 0.3, edge: 0.3 };
+
+export function crtGlassOverlay(root: THREE.Object3D, names: string[] = []) {
+  root.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    const name = (o.userData?.name as string | undefined) ?? o.name;
+    if (!mesh.isMesh || !(names.includes(name) || /glass/i.test(name))) return;
+    const convert = (old: THREE.Material) => {
+      const p = old as THREE.MeshPhysicalMaterial;
+      if (!(p as THREE.MeshStandardMaterial).isMeshStandardMaterial) return old;
+      if (p.isMeshPhysicalMaterial && p.transmission > 0) {
+        const m = overlayGlass(p, 1, 1, CRT_GLASS);
+        m.roughness = Math.max(m.roughness, CRT_GLASS.roughness);   // the lamp's glint, soft too
+        return m;
+      }
+      // Plain glass (e.g. the PVM 1341's alpha-blended 'CRT Glass'): keep the material, soften what it reflects.
+      const m = old.clone() as THREE.MeshStandardMaterial;
+      m.onBeforeCompile = (shader) => softReflections(shader, CRT_GLASS);
+      m.customProgramCacheKey = () => `softGlass${JSON.stringify(CRT_GLASS)}`;
+      old.dispose();
+      return m;
+    };
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(convert) : convert(mesh.material);
+  });
+}
+
+function overlayGlass(old: THREE.MeshPhysicalMaterial, darken: number, reflect: number,
+  soft?: { blur: number; tapRoughness: number; edge: number }, milk = 0): THREE.MeshPhysicalMaterial {
+  const m = old.clone();
+  m.transmission = 0;
+  m.color.set(0x000000);            // no diffuse: only the reflections are drawn
+  m.side = THREE.FrontSide;         // the transmission look showed only the front faces too
+  m.transparent = true;
+  m.depthWrite = true;
+  // colour: reflections + behind x (1 - alpha); alpha: the canvas keeps its own.
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = THREE.OneFactor;
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  m.blendSrcAlpha = THREE.ZeroFactor;
+  m.blendDstAlpha = THREE.OneFactor;
+  m.onBeforeCompile = (shader) => {
+    if (soft) softReflections(shader, soft);
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <opaque_fragment>', `#include <opaque_fragment>
+      vec3 glassFv = EnvironmentBRDF( normal, geometryViewDir, material.specularColor, material.specularF90, material.roughness );
+      float glassF = clamp( ( glassFv.r + glassFv.g + glassFv.b ) / 3.0, 0.0, 1.0 );
+      vec3 glassReflections = outgoingLight;`)
+      .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>
+      #ifdef TONE_MAPPING
+        float glassExposure = toneMappingExposure * ${(1 / toneExposureScale).toFixed(4)};
+      #else
+        float glassExposure = 1.0;
+      #endif
+      gl_FragColor = vec4( 1.0 - exp( - ${reflect.toFixed(3)} * glassExposure * glassReflections ) + ${milk.toFixed(3)} * vec3( 0.93 ),
+        clamp( ${darken.toFixed(3)} * glassF + ${milk.toFixed(3)}, 0.0, 1.0 ) );`);
+  };
+  m.customProgramCacheKey = () => `screenGlass${darken}_${reflect}_${milk}_${toneExposureScale}_${soft ? JSON.stringify(soft) : ''}`;
+  old.dispose();
+  return m;
+}
+
+/**
  * Clear, reflective tube glass in front of a CRT: sharp mirror-like reflections of a dark studio with a
  * few softboxes (glossEnvironment), and the picture seen straight through. Matched by mesh name.
  * `reflectivity` scales the reflections (1 = as the softboxes are); `tint` is a faint body colour.
@@ -203,3 +310,40 @@ export function glassParts(root: THREE.Object3D, names: string[], env: THREE.Tex
     old.dispose();
   });
 }
+
+/** Swap the room reflection for the blurred one (GLASS_BLUR_GLSL), faded at grazing edges. */
+function softReflections(shader: Parameters<THREE.Material["onBeforeCompile"]>[0], soft: { blur: number; tapRoughness: number; edge: number }) {
+  shader.defines = { ...shader.defines, GLASS_BLUR: soft.blur.toFixed(4), GLASS_TAP_ROUGHNESS: soft.tapRoughness.toFixed(4),
+    GLASS_EDGE: soft.edge.toFixed(4) };
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <lights_fragment_maps>', THREE.ShaderChunk.lights_fragment_maps.replace(
+      'radiance += getIBLRadiance( geometryViewDir, geometryNormal, material.roughness );',
+      'radiance += glassBlurRadiance( geometryViewDir, geometryNormal );'))
+    .replace('void main() {', GLASS_BLUR_GLSL + '\nvoid main() {');
+}
+
+// Blurred room reflection: 48 taps over a Gaussian disc around the mirror direction, each read at a smooth
+// (not blocky) roughness level of the PMREM.
+const GLASS_BLUR_GLSL = `
+vec3 glassBlurRadiance( const in vec3 viewDir, const in vec3 n ) {
+  #ifdef ENVMAP_TYPE_CUBE_UV
+    vec3 r = normalize( inverseTransformDirection( reflect( - viewDir, n ), viewMatrix ) );
+    vec3 t = normalize( cross( abs( r.y ) < 0.99 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ), r ) );
+    vec3 b = cross( r, t );
+    vec3 sum = vec3( 0.0 );
+    float wsum = 0.0;
+    for ( int i = 0; i < 48; i ++ ) {
+      float fi = float( i ) + 0.5;
+      float rr = sqrt( fi / 48.0 );                     // even coverage of the disc
+      float a = fi * 2.39996323;                        // golden angle
+      float w = exp( -2.0 * rr * rr );                  // Gaussian falloff
+      vec3 d = normalize( r + float( GLASS_BLUR ) * rr * ( cos( a ) * t + sin( a ) * b ) );
+      sum += w * textureCubeUV( envMap, envMapRotation * d, float( GLASS_TAP_ROUGHNESS ) ).rgb;
+      wsum += w;
+    }
+    float edge = mix( float( GLASS_EDGE ), 1.0, smoothstep( 0.15, 0.7, saturate( dot( n, viewDir ) ) ) );
+    return sum / wsum * envMapIntensity * edge;
+  #else
+    return vec3( 0.0 );
+  #endif
+}`;

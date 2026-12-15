@@ -80,6 +80,51 @@ export const NEXT_KEY_NAMES: KeyNames = {
   },
 };
 
+/** The Macintosh 128K's own keyboard (apple-macintosh-128k.glb): bare nodes named for the legend, all at the model's root.
+ * '/' is the key after ] (backslash), '?' the slash key, '+' the equals key; Enter is the keypad one; Start is the key
+ * left of the space bar (the Command key). Letters and digits need no entry. */
+export const MAC_128K_KEY_NAMES: KeyNames = {
+  prefix: '',
+  names: {
+    '~': 'Backquote', '-': 'Minus', '+': 'Equal', '[': 'BracketLeft', ']': 'BracketRight', '/': 'Backslash',
+    ';': 'Semicolon', "'": 'Quote', '<': 'Comma', '>': 'Period', '?': 'Slash',
+    Tab: 'Tab', Backspace: 'Backspace', CapLock: 'CapsLock', Return: 'Enter', Enter: 'NumpadEnter', Space: 'Space',
+    Shift: 'ShiftRight', 'Shift.001': 'ShiftLeft', Option: 'AltRight', 'Option.001': 'AltLeft', Start: 'MetaLeft',
+  },
+};
+
+/**
+ * The Apple II's own keyboard (apple-ii.glb: key_<name>, under 'keyboard'), typed into the //e as PC keys. ':' is
+ * IntlRo, a key of its own in emulators/apple2/vm/src/keys.rs (':' and '*'); RESET is Pause, which main.ts turns
+ * into the VM's reset; REPT is ScrollLock, which the //e ignores (the key moves, nothing is typed). Shifted digits
+ * give the PC's symbols (Shift-2 is '@', not the II's '"').
+ */
+export const APPLE_II_KEY_NAMES: KeyNames = {
+  prefix: 'key_',
+  names: {
+    colon: 'IntlRo', minus: 'Minus', reset: 'Pause', esc: 'Escape', rept: 'ScrollLock', return: 'Enter',
+    control_left: 'ControlLeft', semicolon: 'Semicolon', arrow_left: 'ArrowLeft', arrow_right: 'ArrowRight',
+    shift_left: 'ShiftLeft', shift_right: 'ShiftRight', comma: 'Comma', period: 'Period', slash: 'Slash', space: 'Space',
+  },
+};
+
+/**
+ * The TRS-80 Model I's own keyboard (radioshack-trs-80.glb: key_<name> under 'clavier'), typed into the emulator as PC keys
+ * (emulators/trs80/vm/src/trs80-worker-entry.js types by the character, as a US PC keyboard prints it). Its ':' and '@' keys
+ * have codes of their own (pc-keys.ts TRS80_KEY_CODES); BREAK is Pause (Escape would leave the keyboard capture), CLEAR is Home.
+ * Shifted digits follow the PC's legends (Shift 2 is @, not the Model I's "), as with the Apple II.
+ */
+export const TRS80_KEY_NAMES: KeyNames = {
+  prefix: 'key_',
+  names: {
+    colon: 'IntlRo', at: 'IntlYen', minus: 'Minus', semicolon: 'Semicolon', comma: 'Comma', period: 'Period', slash: 'Slash',
+    break: 'Pause', clear: 'Home', return: 'Enter', space: 'Space', shift_left: 'ShiftLeft', shift_right: 'ShiftRight',
+    arrow_up: 'ArrowUp', arrow_down: 'ArrowDown', arrow_left: 'ArrowLeft', arrow_right: 'ArrowRight',
+    num_decimal: 'NumpadDecimal', num_enter: 'NumpadEnter',
+    ...Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`num_${i}`, `Numpad${i}`])),
+  },
+};
+
 function namedCodeFor(name: string, table: KeyNames): string | null | undefined {
   if (name in table.names) return table.names[name];
   if (/^[A-Za-z]$/.test(name)) return `Key${name.toUpperCase()}`;

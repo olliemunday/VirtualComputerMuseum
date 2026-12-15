@@ -68,14 +68,20 @@ export type PhonePhysics = {
 export function initPhonePhysics(model: THREE.Object3D, camera: THREE.Camera, canvas: HTMLCanvasElement, world: PhoneWorld): PhonePhysics {
   model.updateWorldMatrix(true, true);
   const rest = { p: model.position.clone(), q: model.quaternion.clone() };
+  // The box is measured with the model un-tilted (a leant-back iPad would otherwise get a fat world-aligned box),
+  // then the body starts tilted as the model is: its axes are the model's own.
+  model.quaternion.identity(); model.updateWorldMatrix(true, true);
   const box0 = new THREE.Box3().setFromObject(model);
+  model.quaternion.copy(rest.q); model.updateWorldMatrix(true, true);
   const half = box0.getSize(new THREE.Vector3()).multiplyScalar(0.5);
-  const centre0 = box0.getCenter(new THREE.Vector3());
-  // The model's origin relative to the body's centre, at the starting pose.
-  const offset = rest.p.clone().sub(centre0);
+  // Where the box's centre is from the model's origin, in the body's frame.
+  const local = box0.getCenter(new THREE.Vector3()).sub(rest.p);
+  const centre0 = rest.p.clone().add(local.clone().applyQuaternion(rest.q));
+  // The model's origin relative to the body's centre, in the body's frame.
+  const offset = local.clone().negate();
 
   // The body: centre, orientation, velocities.
-  const c = centre0.clone(), q = new THREE.Quaternion(), v = new THREE.Vector3(), w = new THREE.Vector3();
+  const c = centre0.clone(), q = rest.q.clone(), v = new THREE.Vector3(), w = new THREE.Vector3();
   const inertia = new THREE.Vector3(
     MASS / 3 * (half.y * half.y + half.z * half.z),
     MASS / 3 * (half.x * half.x + half.z * half.z),
@@ -237,7 +243,7 @@ export function initPhonePhysics(model: THREE.Object3D, camera: THREE.Camera, ca
   }
 
   function writeModel() {
-    model.quaternion.copy(q).multiply(rest.q);
+    model.quaternion.copy(q);
     model.position.copy(c).addScaledVector(tmpA.copy(offset).applyQuaternion(q), 1);
     model.updateMatrixWorld(true);
     version++;
@@ -297,7 +303,7 @@ export function initPhonePhysics(model: THREE.Object3D, camera: THREE.Camera, ca
   function reset() {
     grabbed = null;
     v.set(0, 0, 0); w.set(0, 0, 0);
-    c.copy(centre0); q.identity();
+    c.copy(centre0); q.copy(rest.q);
     asleep = true;
     model.position.copy(rest.p); model.quaternion.copy(rest.q);
     model.updateMatrixWorld(true);

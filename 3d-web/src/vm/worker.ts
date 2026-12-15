@@ -2,11 +2,17 @@
 // screen, sound, input, disks and sleeping. The API follows the one DingusPPC's browser build was
 // written against (Infinite Mac's worker, https://github.com/mihaip/infinite-mac, Apache License 2.0);
 // only the parts DingusPPC uses are implemented.
-import { InputAddr, Lock, type BlitRect, type WorkerConfig, type WorkerMessage } from './shared';
+import { InputAddr, Lock, MediaStatus, type BlitRect, type WorkerConfig, type WorkerMessage } from './shared';
 import { RingBuffer } from './ring-buffer';
-import { ChunkedDisk } from './disk';
+import { ChunkedDisk, type ChunkStore } from './disk';
+import { MailboxClient } from '../media/mailbox';
+import { CHUNK_OP } from './chunk-shared';
+import { NativeDisk } from './native-disk';
+import { NativeNet } from './native-net';
 import { DiskOverlay } from './disk-overlay';
 import { SavedFiles, type EmscriptenFS } from './saved-files';
+import { MediaPort } from './worker-media';
+import type { MediaDisk } from '../media/media-disk';
 
 const EMULATORS: Record<string, () => Promise<{ default: (module: Record<string, unknown>) => Promise<unknown> }>> = {
   dingusppc: () => import('./emulators/dingusppc.js'),
@@ -42,6 +48,36 @@ const EMULATORS: Record<string, () => Promise<{ default: (module: Record<string,
   // (emulators/apple2/vm/); built by emulators/apple2/vm/build-apple2-wasm.sh. No threads; its main loop runs here
   // and sleeps in workerApi.sleep.
   apple2: () => import('./emulators/apple2.js'),
+  // ContrAlto (Xerox Alto) on the .NET WebAssembly runtime (emulators/alto/vm/): alto.js loads the runtime from
+  // /alto/_framework/ (public/alto/) and runs the main loop here, sleeping in workerApi.sleep.
+  alto: () => import('./emulators/alto.js'),
+  // jsbeeb (BBC Micro Model B), plain JavaScript with no wasm (emulators/bbc/vm/); built by emulators/bbc/vm/build-bbc-web.sh web
+  // into one self-contained bbc.js. It provides its own module.HEAPU8 and module.FS, and its main loop runs here and sleeps
+  // in workerApi.sleep. The Acorn ROMs are the user's (optionalFiles); it reports an error naming them when they are missing.
+  bbc: () => import('./emulators/bbc.js'),
+  // lkesteloot/trs80 (TRS-80 Model I), TypeScript with no wasm (emulators/trs80/vm/); built by emulators/trs80/vm/build-trs80-web.sh web
+  // into one self-contained trs80.js, with the same shape as bbc.js (its own module.HEAPU8 and module.FS, a main loop that sleeps
+  // in workerApi.sleep). No ROM is in it: the Level II ROM is the user's (optionalFiles roms/level2.rom); it reports an error
+  // naming it when it is missing.
+  trs80: () => import('./emulators/trs80.js'),
+  // IRIS (SGI Indigo2), Rust built to wasm32-wasip1-threads (emulators/sgi/vm/); built by emulators/sgi/vm/build-sgi-wasm.sh web.
+  // sgi.js is its own WASI runtime and thread host: one Worker per emulated device on a shared memory, an in-memory file
+  // system for the NVRAM, the disks served to those workers through a mailbox, and the frame loop (it sleeps on the mailbox).
+  // The PROM (prom.bin) is the user's (optionalFiles); it reports a clear error when missing.
+  sgi: () => import('./emulators/sgi.js'),
+  // Nestopia (NES / Famicom), its core (external-sources/nestopia/source/core) with its own frontend (emulators/nes/vm/src/nes_web.cpp);
+  // built by emulators/nes/vm/build-nes-wasm.sh web. No threads; main() runs here, one frame at a time, and sleeps in workerApi.sleep.
+  // The game is the user's own (optionalFiles game.nes); it reports an error naming the file when it is missing.
+  nes: () => import('./emulators/nes.js'),
+  // snes9x2010 (SNES / Super Famicom), the libretro core with its own minimal frontend (emulators/snes/vm/src/snes_web.c);
+  // built by emulators/snes/vm/build-snes-wasm.sh web. No threads; main() runs here, one frame at a time, and sleeps in workerApi.sleep.
+  // The game is the user's own (optionalFiles game.sfc); it reports an error naming the file when it is missing.
+  snes: () => import('./emulators/snes.js'),
+  // Genesis Plus GX (Mega Drive / Genesis, Master System, Game Gear, SG-1000 cartridges), the libretro core with its own minimal frontend
+  // (emulators/genesis/vm/src/genesis_web.c); built by emulators/genesis/vm/build-genesis-wasm.sh web. No threads; main() runs here, one
+  // frame at a time, and sleeps in workerApi.sleep. The game is the user's own (optionalFiles game.md / game.sms / game.gg / game.sg); it
+  // reports an error naming the file when none is there.
+  genesis: () => import('./emulators/genesis.js'),
 };
 
 type EmscriptenModule = { HEAPU8: Uint8Array; FS: EmscriptenFS & {
@@ -106,16 +142,29 @@ class WorkerApi {
   #audio: RingBuffer;
   #abortError?: string;
   #savedFiles: SavedFiles | null;
+  /** The media library's slots (absent for VMs without slots). */
+  media: MediaPort | null = null;
+  /** Sockets for 86Box's modem (desktop app only; the C side is src/wasm/wasm_netsocket.c in the 86Box tree). */
+  net: NativeNet | null = null;
 
   constructor(config: WorkerConfig, module: EmscriptenModule, overlays: (DiskOverlay | null)[], savedFiles: SavedFiles | null) {
     this.#module = module;
+    if (config.net) this.net = new NativeNet(config.net.url, config.net.token);
     this.#savedFiles = savedFiles;
     this.#input = new Int32Array(config.input);
     this.#screen = new Uint8Array(config.screen);
     this.#screenInfo = new Int32Array(config.screenInfo);
     this.#audio = new RingBuffer(config.audio);
     const report = (error: string) => this.reportError(error);
-    this.disks = new DisksApi(config.disks.map((d, i) => new ChunkedDisk(d.name, d.manifest, d.chunksUrl, overlays[i], report, d.data)), module);
+    const chunks = config.chunkMailbox ? new MailboxClient(config.chunkMailbox, 30_000) : null;
+    this.disks = new DisksApi(config.disks.map((d, i) => d.native
+      ? new NativeDisk(d.name, d.manifest.totalSize, d.native.url, d.native.token, report)
+      : new ChunkedDisk(d.name, d.manifest, d.chunksUrl, overlays[i], report, d.data, d.ready, chunkStore(chunks, i))), module);
+    if (config.media) {
+      this.media = new MediaPort(config, this.#input, this.disks, post);
+      this.disks.media = this.media;
+      this.media.boot();
+    }
   }
 
   // --- screen
@@ -195,7 +244,12 @@ class WorkerApi {
   // --- CD/DVD drive tray
   /** A tray action the page asked for (CdromTrayAction), taken once. Not under the input lock. */
   consumeCdromTrayAction(): number {
-    return Atomics.exchange(this.#input, InputAddr.cdromTrayActionAddr, 0);
+    return Atomics.exchange(this.#input, InputAddr.cdromTrayActionAddr, 0) || (this.media?.takeTray() ?? 0);
+  }
+
+  /** A media command (shared.ts packMediaAction), taken once; 0 if none. For emulators that read it themselves. */
+  consumeMediaAction(): number {
+    return this.media?.consumeAction() ?? Atomics.exchange(this.#input, InputAddr.mediaActionAddr, 0);
   }
 
   /** 1 if the page pressed the reset button since the last call (taken once). Not under the input lock. */
@@ -213,9 +267,22 @@ class WorkerApi {
   floppyStatus(status: number) {
     Atomics.store(this.#input, InputAddr.floppyStatusAddr, status | 0);
     post({ type: 'floppy', status: status | 0 });
+    this.media?.floppyStatus(status | 0);   // library slots (86Box takes their swaps from media.takeFloppy())
   }
 
+  /**
+   * 86Box's CD-ROM drives changed (host_js.c host_cdrom_status; byte i: MediaStatus bits of drive i). The library's
+   * slot reports it (and the tray); without one, drive 0's tray still reaches the page.
+   */
+  cdromStatus(status: number) {
+    if (this.media?.cdromStatus(status | 0)) return;
+    const open = (status & MediaStatus.TRAY_OPEN) !== 0;
+    if (open !== this.#cdromTrayOpen) { this.#cdromTrayOpen = open; post({ type: 'cdrom_tray', open }); }
+  }
+  #cdromTrayOpen = false;
+
   cdromTrayChanged(open: boolean) {
+    this.media?.trayChanged(open);
     post({ type: 'cdrom_tray', open });
   }
 
@@ -275,6 +342,8 @@ class WorkerApi {
   }
 
   reportError(error: string) {
+    // DingusPPC reports a refused CD this way: that is the media's problem, not the VM's.
+    if (this.media?.interceptError(error)) { console.warn(error); return; }
     console.error(error);
     post({ type: 'error', error });
   }
@@ -294,13 +363,33 @@ class WorkerApi {
 
 }
 
+/** What DisksApi serves: a server disk (ChunkedDisk) or a library item's file (MediaDisk). */
+/** Disk `disk`'s view of the chunk worker, through the VM's mailbox (none: no store, reads go to the server). */
+function chunkStore(client: MailboxClient | null, disk: number): ChunkStore | undefined {
+  if (!client) return undefined;
+  return {
+    read(index) {
+      const r = client.call(CHUNK_OP.READ, disk, 0, index, client.data.length);
+      return r.status > 0 ? r.data : null;
+    },
+    want(chunks, urgent) {
+      const list = Uint32Array.from(chunks);
+      client.call(CHUNK_OP.WANT, disk, urgent ? 1 : 0, 0, list.byteLength, new Uint8Array(list.buffer));
+    },
+    trace(index) { post({ type: 'chunk_trace', disk, index }); },
+  };
+}
+
+type Disk = Pick<ChunkedDisk, 'name' | 'size' | 'read' | 'write' | 'flush'> & { ready?(offset: number, length: number): boolean };
+
 class DisksApi {
-  #disks: ChunkedDisk[];
-  #open = new Map<number, ChunkedDisk>();
+  #disks: Disk[];
+  #open = new Map<number, Disk>();
   #nextId = 0;
   #module: EmscriptenModule;
+  media: MediaPort | null = null;
 
-  constructor(disks: ChunkedDisk[], module: EmscriptenModule) {
+  constructor(disks: Disk[], module: EmscriptenModule) {
     this.#disks = disks;
     this.#module = module;
   }
@@ -318,6 +407,12 @@ class DisksApi {
 
   close(id: number) { this.#open.get(id)?.flush(); this.#open.delete(id); }
 
+  /** A media file inserted while running (worker-media.ts), under its unique name. Replaces one of that name. */
+  add(disk: MediaDisk) { this.remove(disk.name); this.#disks.push(disk); }
+
+  /** Drops a disk from the list; ids already open keep working until closed. */
+  remove(name: string) { this.#disks = this.#disks.filter((d) => d.name !== name); }
+
   flush() { for (const d of this.#disks) d.flush(); }
 
   /** By open id, or by name (Previous asks for a disk's size before it opens it). */
@@ -328,6 +423,14 @@ class DisksApi {
     return disk.size;
   }
 
+  /**
+   * Whether a range can be read or written without waiting on the network (disk.ts ready()); if not, its chunks
+   * are being fetched and the caller (DingusPPC's ATA disk, which stays busy meanwhile) asks again shortly.
+   */
+  ready(id: number, offset: number, length: number): boolean {
+    return this.#get(id).ready?.(offset, length) ?? true;
+  }
+
   read(id: number, ptr: number, offset: number, length: number): number {
     return this.#get(id).read(this.#module.HEAPU8.subarray(ptr, ptr + length), offset, length);
   }
@@ -336,16 +439,16 @@ class DisksApi {
     return this.#get(id).write(this.#module.HEAPU8.subarray(ptr, ptr + length), offset, length);
   }
 
-  /** Floppies inserted while running, by name (Snow's API; 86Box uses WorkerApi.consumeFloppyAction): not supported. */
-  consumeFloppyName(): string | undefined { return undefined; }
+  /** A floppy image to insert now (Snow polls this; worker-media.ts / media/snow-floppy-swap.ts). 86Box uses media.takeFloppy(). */
+  consumeFloppyName(): string | undefined { return this.media?.consumeFloppyName(); }
 
   /** Disks inserted while running (Previous): not supported yet. */
   consumeDiskName(): string | undefined { return undefined; }
 
-  /** CD-ROMs inserted while running: not supported yet. */
-  consumeCdromName(): string | undefined { return undefined; }
+  /** A CD image to insert now (DingusPPC polls this; worker-media.ts sequences eject-then-insert). */
+  consumeCdromName(): string | undefined { return this.media?.consumeCdromName(); }
 
-  #get(id: number): ChunkedDisk {
+  #get(id: number): Disk {
     const disk = this.#open.get(id);
     if (!disk) throw new Error(`Disk not open: ${id}`);
     return disk;
@@ -391,6 +494,7 @@ async function start(config: WorkerConfig) {
     printErr: (...args: unknown[]) => {
       console.warn(...args);
       const text = args.join(' ');
+      if (config.emulator === 'snow') api?.media?.emulatorLog(text);   // its floppy drives' log (media/snow-floppy-swap.ts)
       if (/error|abort|exception|BIOS|^profile/i.test(text)) post({ type: 'note', text: text.slice(0, 320) });
     },
     onExit: (status: number) => api?.didExit(status),
@@ -415,6 +519,8 @@ async function openOverlays(config: WorkerConfig): Promise<(DiskOverlay | null)[
   return Promise.all(config.disks.map(async (d) => {
     // A failure while running stops the saving, not the VM: reported as a status, not an error.
     const report = (note: string) => { console.warn(note); post({ type: 'disk_status', name: d.name, saving: false, note }); };
+    // A disk kept as a file in the desktop app's data folder writes itself there: no overlay.
+    if (d.native) { post({ type: 'disk_status', name: d.name, saving: true, note: 'kept as a file in the app folder' }); return null; }
     // A plain-file disk (a CD image read with Range requests) is read-only: nothing to save.
     if (d.manifest.file) { post({ type: 'disk_status', name: d.name, saving: false, note: 'read-only image' }); return null; }
     const { overlay, note } = config.saveDisks

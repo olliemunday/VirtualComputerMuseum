@@ -4,9 +4,9 @@
 // The emulator needs SharedArrayBuffer, which browsers only allow on HTTPS (or localhost), so plain
 // http://<ip>:5173 can show the scene but not run the VM. This serves the page over HTTPS with a
 // self-signed certificate:
-//   https://<ip>:8443/...   ->  a 3d-web dev server started here (port 5183)
+//   https://<ip>:8443/...   ->  the 3d-web server (run.sh, port 5173)
 // The normal localhost dev server and URL are not affected.
-// Env: LAN_PORT (8443), WEB_PORT (5183).
+// Env: LAN_PORT (8443), WEB_PORT (5173).
 import fs from "node:fs";
 import os from "node:os";
 import net from "node:net";
@@ -14,12 +14,12 @@ import http from "node:http";
 import https from "node:https";
 import path from "node:path";
 import {fileURLToPath} from "node:url";
-import {execFileSync, spawn} from "node:child_process";
+import {execFileSync} from "node:child_process";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.join(here, "certs");
 const LAN_PORT = +(process.env.LAN_PORT ?? 8443);
-const WEB_PORT = +(process.env.WEB_PORT ?? 5183);
+const WEB_PORT = +(process.env.WEB_PORT ?? 5173);
 
 const ips = Object.values(os.networkInterfaces()).flat().filter(i => i && i.family === "IPv4" && !i.internal).map(i => i.address);
 const hostName = os.hostname().replace(/\.local$/, "") + ".local";
@@ -35,13 +35,8 @@ if (!fs.existsSync(certFile) || fs.readFileSync(sanFile, "utf8") !== sans) {
     fs.writeFileSync(sanFile, sans);
 }
 
-const web = spawn("npx", ["vite", "--port", String(WEB_PORT), "--strictPort", "--host", "127.0.0.1"],
-    {cwd: path.join(here, "..", "..", "..", "3d-web"), stdio: ["ignore", "ignore", "inherit"]});
-process.on("exit", () => web.kill());
-for (const sig of ["SIGINT", "SIGTERM"]) process.on(sig, () => process.exit(0));
-
 const upstreamFor = () => WEB_PORT;
-// The dev server only answers for known Host names, so it always sees "localhost".
+// The upstream server always sees "localhost".
 const headersFor = (req, port) => ({...req.headers, host: `localhost:${port}`});
 
 const server = https.createServer({key: fs.readFileSync(keyFile), cert: fs.readFileSync(certFile)}, (req, res) => {

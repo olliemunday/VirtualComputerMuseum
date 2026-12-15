@@ -1,0 +1,9 @@
+{
+  "format": "computeum-package", "version": 1, "api": 1,
+  "id": "example-plain-box", "name": "Plain Box", "author": "Example",
+  "description": "A box with a lid. Click the lid to open or close it; drag the box to move it.",
+  "model": "model.glb",
+  "nodes": { "lid": "Lid" },
+  "script": "main.js",
+  "footprint": { "w": 0.2, "d": 0.14, "h": 0.1 }
+}

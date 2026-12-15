@@ -1,4 +1,4 @@
-// The exhibit card: the full story of a machine, opened from its placard (src/placard.ts), the
+// The exhibit card: the full story of a machine, opened from the info button, the
 // options menu's "About this machine" or the I key.
 //
 // Real HTML, so it can be selected, searched and read by a screen reader. A glass panel docked to
@@ -50,13 +50,6 @@ let style: HTMLStyleElement | null = null;
 
 /** Whether the card is open. */
 export function isExhibitCardOpen(): boolean { return !!card; }
-
-/** The fraction of the canvas the card covers, and from which side (for framing the placard beside it). */
-export function exhibitCardCover(): { side: 'right' | 'bottom'; fraction: number } {
-  const narrow = matchMedia('(max-width: 720px)').matches;
-  if (narrow) return { side: 'bottom', fraction: 0.62 };   // its max-height: the story is long enough to fill it
-  return { side: 'right', fraction: Math.min(432, innerWidth - 32) / Math.max(1, innerWidth) };
-}
 
 /** Open the card for `machine` (closing any other). `onClose` runs when it is closed, however that happens. */
 export function openExhibitCard(machine: Machine, exhibit: Exhibit, onClose?: () => void): void {

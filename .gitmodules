@@ -1,0 +1,99 @@
+[submodule "external-sources/86Box"]
+	path = external-sources/86Box
+	url = https://github.com/olliemunday/86Box.git
+[submodule "external-sources/86boxroms"]
+	path = external-sources/86boxroms
+	url = https://github.com/olliemunday/86box-roms.git
+[submodule "external-sources/AppleWin-rs"]
+	path = external-sources/AppleWin-rs
+	url = https://github.com/olliemunday/AppleWin-rs.git
+[submodule "external-sources/Contralto2"]
+	path = external-sources/Contralto2
+	url = https://github.com/olliemunday/Contralto2.git
+[submodule "external-sources/Intellec8"]
+	path = external-sources/Intellec8
+	url = https://github.com/olliemunday/Intellec8.git
+[submodule "external-sources/PCem-WebAssembly"]
+	path = external-sources/PCem-WebAssembly
+	url = https://github.com/olliemunday/PCem-WebAssembly.git
+[submodule "external-sources/Ymir"]
+	path = external-sources/Ymir
+	url = https://github.com/olliemunday/Ymir.git
+[submodule "external-sources/armsx2"]
+	path = external-sources/armsx2
+	url = https://github.com/olliemunday/pcsx2.git
+[submodule "external-sources/dingusppc"]
+	path = external-sources/dingusppc
+	url = https://github.com/olliemunday/dingusppc.git
+[submodule "external-sources/dolphin_web"]
+	path = external-sources/dolphin_web
+	url = https://github.com/olliemunday/dolphin_web.git
+[submodule "external-sources/dynarmic"]
+	path = external-sources/dynarmic
+	url = https://github.com/olliemunday/dynarmic.git
+[submodule "external-sources/flycast"]
+	path = external-sources/flycast
+	url = https://github.com/olliemunday/flycast.git
+[submodule "external-sources/fs-uae"]
+	path = external-sources/fs-uae
+	url = https://github.com/olliemunday/fs-uae.git
+[submodule "external-sources/genesis-plus-gx"]
+	path = external-sources/genesis-plus-gx
+	url = https://github.com/olliemunday/genesis-plus-gx.git
+[submodule "external-sources/infinite-mac"]
+	path = external-sources/infinite-mac
+	url = https://github.com/olliemunday/infinite-mac.git
+[submodule "external-sources/iphone-1-emulator"]
+	path = external-sources/iphone-1-emulator
+	url = https://github.com/olliemunday/iphone-1-emulator.git
+[submodule "external-sources/iris"]
+	path = external-sources/iris
+	url = https://github.com/olliemunday/iris.git
+[submodule "external-sources/jankfactor.arculator"]
+	path = external-sources/jankfactor.arculator
+	url = https://github.com/olliemunday/jankfactor.arculator.git
+[submodule "external-sources/jsbeeb"]
+	path = external-sources/jsbeeb
+	url = https://github.com/olliemunday/jsbeeb.git
+[submodule "external-sources/nestopia"]
+	path = external-sources/nestopia
+	url = https://github.com/olliemunday/nestopia.git
+[submodule "external-sources/pcsx2"]
+	path = external-sources/pcsx2
+	url = https://github.com/PCSX2/pcsx2
+[submodule "external-sources/pdp7-unix"]
+	path = external-sources/pdp7-unix
+	url = https://github.com/olliemunday/pdp7-unix.git
+[submodule "external-sources/ppsspp"]
+	path = external-sources/ppsspp
+	url = https://github.com/olliemunday/ppsspp.git
+[submodule "external-sources/qemu-3dfx"]
+	path = external-sources/qemu-3dfx
+	url = https://github.com/olliemunday/qemu-3dfx.git
+[submodule "external-sources/qemu-ios"]
+	path = external-sources/qemu-ios
+	url = https://github.com/olliemunday/qemu-ios.git
+[submodule "external-sources/simh-ref"]
+	path = external-sources/simh-ref
+	url = https://github.com/olliemunday/simh.git
+[submodule "external-sources/snes9x2010"]
+	path = external-sources/snes9x2010
+	url = https://github.com/olliemunday/snes9x2010.git
+[submodule "external-sources/swanstation"]
+	path = external-sources/swanstation
+	url = https://github.com/olliemunday/swanstation.git
+[submodule "external-sources/trs80"]
+	path = external-sources/trs80
+	url = https://github.com/olliemunday/trs80.git
+[submodule "external-sources/xnu-2050.48.11"]
+	path = external-sources/xnu-2050.48.11
+	url = https://github.com/olliemunday/xnu.git
+[submodule "external-sources/cpm_plm"]
+	path = external-sources/cpm_plm
+	url = git@github.com:olliemunday/cpm_plm.git
+[submodule "external-sources/mingw-gendef"]
+	path = external-sources/mingw-gendef
+	url = git@github.com:olliemunday/mingw-gendef.git
+[submodule "external-sources/vice-3.10"]
+	path = external-sources/vice-3.10
+	url = git@github.com:olliemunday/vice.git

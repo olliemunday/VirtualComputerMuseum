@@ -73,14 +73,17 @@ export class DiskOverlay {
   }
 
   /** Opens (or creates) the saved changes of one disk. Never throws: on failure the disk runs without them. */
-  static async open(storageKey: string, manifest: DiskManifest, onError: (message: string) => void): Promise<OverlayOpen> {
+  static open(storageKey: string, manifest: DiskManifest, onError: (message: string) => void): Promise<OverlayOpen> {
+    return DiskOverlay.openAt([OVERLAY_ROOT, overlayDirName(storageKey), overlayDirName(manifest.name)], manifest, onError);
+  }
+
+  /** The same, in the OPFS folder `path` (each part already a valid entry name). The media I/O worker uses this. */
+  static async openAt(path: string[], manifest: DiskManifest, onError: (message: string) => void): Promise<OverlayOpen> {
     let dat: SyncHandle | undefined, idx: SyncHandle | undefined;
     try {
       if (!navigator.storage?.getDirectory) return { overlay: null, note: 'not saved: this browser has no private file storage' };
-      const root = await navigator.storage.getDirectory();
-      const base = await root.getDirectoryHandle(OVERLAY_ROOT, { create: true });
-      const vmDir = await base.getDirectoryHandle(overlayDirName(storageKey), { create: true });
-      const dir = await vmDir.getDirectoryHandle(overlayDirName(manifest.name), { create: true });
+      let dir = await navigator.storage.getDirectory();
+      for (const part of path) dir = await dir.getDirectoryHandle(part, { create: true });
       const datFile = await dir.getFileHandle('overlay.dat', { create: true }) as SyncFileHandle;
       const idxFile = await dir.getFileHandle('overlay.idx', { create: true }) as SyncFileHandle;
       if (typeof datFile.createSyncAccessHandle !== 'function') return { overlay: null, note: 'not saved: this browser cannot write files synchronously' };

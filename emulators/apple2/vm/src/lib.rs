@@ -3,9 +3,14 @@
 //! The page-side loop (apple2.js) calls `a2_init` once, then once per 1/60 s `a2_key_event` for each queued
 //! key, `a2_run_frame`, and reads the picture (`a2_fb_ptr`, 560 x 384 RGBA) and the sound
 //! (`a2_audio_ptr`, mono 16-bit big-endian at 48 kHz) from wasm memory. No threads, no clock, no files.
+//!
+//! A Disk II controller sits in slot 6 with two drives. The page copies a whole disk image into `a2_disk_buf`
+//! and calls `a2_disk_insert`; `a2_disk_status` gives each drive's motor (its in-use lamp) and disk-in bits.
+//! Writes stay in memory until the disk is ejected (nothing is written back).
 use apple2_core::{
+    bus::MemMode,
     card::SLOT_AUX,
-    cards::col80::Extended80ColCard,
+    cards::{col80::Extended80ColCard, disk2::Disk2Card},
     emulator::Emulator,
     model::{Apple2Model, CpuType},
 };
@@ -54,7 +59,14 @@ struct App {
     spkr_cycle_rem: f64,
     speaker_state: bool,
     dc_filter_ctr: u32,
+    /// A disk is in drive 1 / drive 2.
+    disk_in: [bool; 2],
+    /// Where the page puts a disk image before `a2_disk_insert`.
+    disk_buf: Vec<u8>,
 }
+
+/// The Disk II controller's slot.
+const DISK_SLOT: usize = 6;
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
@@ -62,6 +74,37 @@ thread_local! {
 
 fn with_app<R>(default: R, f: impl FnOnce(&mut App) -> R) -> R {
     APP.with(|a| a.borrow_mut().as_mut().map_or(default, f))
+}
+
+/// Hi-res on a monochrome monitor: each set bit is a lit dot (two of the 560 columns), no artifact colour. A byte
+/// with its high bit set is delayed by half a dot (one column), and the dot before it stretches into the gap, as
+/// on the real video circuit. Writes rows 2y (the odd rows are blanked afterwards).
+fn mono_hires(ram: &[u8; 65536], base: usize, lines: usize, fb: &mut Framebuffer) {
+    let px = fb.pixels_mut();
+    let mut dots = [false; FB_WIDTH + 1];
+    for y in 0..lines {
+        let row = (y & 7) * 0x0400 + ((y >> 3) & 7) * 0x0080 + (y >> 6) * 0x0028;
+        let mut last = false;
+        for bx in 0..40usize {
+            let byte = ram[base + row + bx];
+            let delay = usize::from(byte & 0x80 != 0);
+            let x0 = bx * 14;
+            if delay == 1 {
+                dots[x0] = last;
+            }
+            for bit in 0..7usize {
+                let on = byte & (1 << bit) != 0;
+                let x = x0 + bit * 2 + delay;
+                dots[x] = on;
+                dots[x + 1] = on;
+                last = on;
+            }
+        }
+        let out = &mut px[y * 2 * FB_WIDTH..(y * 2 + 1) * FB_WIDTH];
+        for (p, &on) in out.iter_mut().zip(dots.iter()) {
+            *p = if on { 0xFFFF_FFFF } else { 0xFF00_0000 };
+        }
+    }
 }
 
 /// The 4 KB video ROM as 128 glyphs of 8 rows, bit 7 the leftmost pixel (the same conversion as the desktop app's).
@@ -89,14 +132,18 @@ fn build_font_from_rom(rom: &[u8]) -> Vec<u8> {
 impl App {
     fn new() -> Self {
         let mut emu = Emulator::new(ROM.to_vec(), Apple2Model::AppleIIeEnh, CpuType::Cpu65C02);
-        // 80 columns and 128 KB. No Disk II yet: with nothing to boot the monitor starts Applesoft.
+        // 80 columns and 128 KB, and a Disk II controller in slot 6. As on the real machine, power on with no disk
+        // and the boot ROM spins drive 1 until one goes in (RESET then drops to Applesoft).
         emu.bus
             .cards
             .insert_aux(Box::new(Extended80ColCard::new(SLOT_AUX)));
+        emu.bus.cards.insert(Box::new(Disk2Card::new(DISK_SLOT)));
         emu.reset_with_pattern(true, 0);
         let char_rom = CharRom::new(build_font_from_rom(VIDEO_ROM));
         let mut renderer = NtscRenderer::new(char_rom, false, true);
-        renderer.color_vertical_blend = true;
+        // A green-screen monitor (the 3D Apple II's): one phosphor, no colour. The renderer's own frame comes out
+        // grey (the page's CRT tints it green); hi-res is redrawn as the bits themselves (mono_hires).
+        renderer.mono_tint = Some([255, 255, 255]);
         let last_audio_cycle = emu.cpu.cycles;
         Self {
             emu,
@@ -110,7 +157,44 @@ impl App {
             spkr_cycle_rem: 0.0,
             speaker_state: false,
             dc_filter_ctr: 0,
+            disk_in: [false; 2],
+            disk_buf: Vec::new(),
         }
+    }
+
+    /// Puts `data` in drive 0 or 1. `ext` picks the sector order ("dsk"/"do", "po", "nib", "woz"; WOZ is also found
+    /// by its magic). An image already in the drive comes out first. False: the image was refused (drive empty).
+    fn insert_disk(&mut self, drive: usize, data: &[u8], ext: &str) -> bool {
+        if drive > 1 {
+            return false;
+        }
+        self.eject_disk(drive);
+        let ok = self.emu.bus.load_disk(DISK_SLOT, drive, data, ext);
+        self.disk_in[drive] = ok;
+        // The controller only starts a drive's disk turning when its motor goes on with a disk in. A disk put into a
+        // drive whose motor is already on (the boot ROM waiting at power on) is touched by the motor-on switch again
+        // ($C0E9), as the real disk starts turning under the spinning hub.
+        if ok && self.emu.bus.disk_motor_on() {
+            let cycles = self.emu.cpu.cycles;
+            self.emu.bus.read(0xC089 + (DISK_SLOT as u16) * 0x10, cycles);
+        }
+        ok
+    }
+
+    fn eject_disk(&mut self, drive: usize) {
+        if drive > 1 {
+            return;
+        }
+        self.emu.bus.eject_disk(DISK_SLOT, drive);
+        self.disk_in[drive] = false;
+    }
+
+    /// Bit 2i: drive i's motor is on (its IN USE lamp); bit 2i+1: a disk is in it.
+    fn disk_status(&self) -> u32 {
+        (0..2).fold(0, |w, d| {
+            let motor = self.emu.bus.disk_drive_activity(DISK_SLOT, d).motor_on;
+            w | (u32::from(motor) << (d * 2)) | (u32::from(self.disk_in[d]) << (d * 2 + 1))
+        })
     }
 
     fn reset(&mut self) {
@@ -145,6 +229,27 @@ impl App {
             self.frame_no,
             &mut self.fb,
         );
+        let mode = bus.mode;
+        let graphics = mode.contains(MemMode::MF_GRAPHICS);
+        let hires = mode.contains(MemMode::MF_HIRES);
+        let double = mode.contains(MemMode::MF_DHIRES) && mode.contains(MemMode::MF_VID80);
+        if graphics && hires && !double {
+            // The renderer's page choice: PAGE2 picks page 2 only while 80STORE is off.
+            let page2 = mode.contains(MemMode::MF_PAGE2) && !mode.contains(MemMode::MF_80STORE);
+            let base = if page2 { 0x4000 } else { 0x2000 };
+            let lines = if mode.contains(MemMode::MF_MIXED) {
+                160
+            } else {
+                192
+            };
+            mono_hires(&bus.main_ram, base, lines, &mut self.fb);
+        }
+        // The tube's 192 lines: every second framebuffer row (the doubled line) left dark, so the page's
+        // CRT draws a beam per Apple line with the gaps between them.
+        let px = self.fb.pixels_mut();
+        for y in (1..FB_HEIGHT).step_by(2) {
+            px[y * FB_WIDTH..(y + 1) * FB_WIDTH].fill(0xFF00_0000);
+        }
     }
 
     /// Speaker toggles to samples: the desktop app's duty-cycle averaging and DC filter (gui/audio.rs).
@@ -272,6 +377,45 @@ pub extern "C" fn a2_audio_len() -> usize {
     with_app(0, |app| app.audio.len())
 }
 
+/// A buffer of `len` bytes for the next disk image (valid until the next call). The page writes the image here.
+#[unsafe(no_mangle)]
+pub extern "C" fn a2_disk_buf(len: usize) -> *mut u8 {
+    with_app(std::ptr::null_mut(), |app| {
+        app.disk_buf.clear();
+        app.disk_buf.resize(len, 0);
+        app.disk_buf.as_mut_ptr()
+    })
+}
+
+/// Puts the image in the disk buffer into drive 0 or 1. `fmt`: 0 DOS order (.dsk/.do), 1 ProDOS order (.po),
+/// 2 nibbles (.nib), 3 WOZ. Returns 1 if the drive took it, 0 if not (the drive is empty then).
+#[unsafe(no_mangle)]
+pub extern "C" fn a2_disk_insert(drive: u32, fmt: u32) -> i32 {
+    let ext = match fmt {
+        1 => "po",
+        2 => "nib",
+        3 => "woz",
+        _ => "dsk",
+    };
+    with_app(0, |app| {
+        let data = std::mem::take(&mut app.disk_buf);
+        let ok = app.insert_disk(drive as usize, &data, ext);
+        i32::from(ok)
+    })
+}
+
+/// Takes the disk out of drive 0 or 1.
+#[unsafe(no_mangle)]
+pub extern "C" fn a2_disk_eject(drive: u32) {
+    with_app((), |app| app.eject_disk(drive as usize));
+}
+
+/// The drives' state: bit 2i drive i's motor (IN USE lamp), bit 2i+1 a disk is in it.
+#[unsafe(no_mangle)]
+pub extern "C" fn a2_disk_status() -> u32 {
+    with_app(0, |app| app.disk_status())
+}
+
 /// CPU cycles run so far (for the speed readout).
 #[unsafe(no_mangle)]
 pub extern "C" fn a2_cycles() -> f64 {
@@ -282,26 +426,98 @@ pub extern "C" fn a2_cycles() -> f64 {
 mod tests {
     use super::*;
 
-    /// The monitor boots, prints its banner and the Applesoft prompt, and the speaker beeps.
+    fn text_row(app: &App, row: usize) -> String {
+        let base = 0x400 + (row & 7) * 0x80 + (row >> 3) * 0x28;
+        (0..40)
+            .map(|c| (app.emu.bus.main_ram[base + c] & 0x7f) as char)
+            .collect()
+    }
+    fn screen(app: &App) -> String {
+        (0..24).map(|r| text_row(app, r)).collect::<Vec<_>>().join("\n")
+    }
+
+    /// With no disk, the banner shows and drive 1 spins (the boot ROM waits for a disk); RESET drops to Applesoft.
     #[test]
-    fn boots_to_applesoft() {
+    fn no_disk_spins_then_reset_to_applesoft() {
         let mut app = App::new();
         let mut audio = 0;
-        for _ in 0..300 {
+        for _ in 0..120 {
             app.run_frame(CYCLES_PER_FRAME);
             audio += app.audio.iter().filter(|&&b| b != 0).count();
         }
         assert!(!app.emu.cpu.jammed);
-        // Text page 1, first line: "Apple //e" (normal text has bit 7 set).
-        let row0: String = (0..40)
-            .map(|c| (app.emu.bus.main_ram[0x400 + c] & 0x7f) as char)
-            .collect();
-        assert!(row0.contains("Apple //e"), "{row0:?}");
-        // The ] prompt starts row 1 or 2 ($480, $500).
-        assert!(
-            (1..3).any(|r| app.emu.bus.main_ram[0x400 + r * 0x80] & 0x7f == b']'),
-            "no prompt"
-        );
+        assert!(text_row(&app, 0).contains("Apple //e"), "{}", screen(&app));
+        assert_eq!(app.disk_status() & 3, 1, "drive 1 motor on, no disk");
         assert!(audio > 0, "no beep");
+        app.reset();
+        for _ in 0..60 {
+            app.run_frame(CYCLES_PER_FRAME);
+        }
+        assert!(screen(&app).contains(']'), "no prompt:\n{}", screen(&app));
+    }
+
+    /// Powered on with no disk, the boot ROM waits; a disk put in then boots (ProDOS, which is quick at 1x).
+    #[test]
+    fn disk_in_while_waiting_boots() {
+        let po = include_bytes!("../../../../external-sources/AppleWin-rs/bin/ProDOS_2_4_3.po");
+        let mut app = App::new();
+        for _ in 0..60 {
+            app.run_frame(CYCLES_PER_FRAME);
+        }
+        assert!(app.insert_disk(0, po, "po"));
+        for _ in 0..900 {
+            app.run_frame(CYCLES_PER_FRAME);
+        }
+        assert!(screen(&app).contains("PRODOS"), "{}", screen(&app));
+    }
+
+    /// The DOS 3.3 System Master (AppleWin's copy) boots from drive 1 (at 1x it takes over a minute of emulated time,
+    /// so the page runs flat out while a drive spins).
+    #[test]
+    fn boots_dos33() {
+        let dsk = include_bytes!(
+            "../../../../external-sources/AppleWin-rs/bin/DOS 3.3 System Master - 680-0210-A.dsk"
+        );
+        let mut app = App::new();
+        assert!(app.insert_disk(0, dsk, "dsk"));
+        assert_eq!(app.disk_status() & 2, 2);
+        let mut motor = false;
+        for _ in 0..9000 {
+            app.run_frame(CYCLES_PER_FRAME);
+            motor |= app.disk_status() & 1 != 0;
+        }
+        assert!(motor, "drive 1 never spun");
+        // DOS is in: the $3D0 warm-start vector is JMP $9DBF (48K DOS 3.3), and the drive has stopped.
+        let ram = &app.emu.bus.main_ram;
+        assert_eq!((ram[0x3D0], ram[0x3D1], ram[0x3D2]), (0x4C, 0xBF, 0x9D), "{}", screen(&app));
+        assert_eq!(app.disk_status() & 1, 0, "drive still spinning");
+        app.eject_disk(0);
+        assert_eq!(app.disk_status() & 2, 0);
+    }
+
+    /// Drive 2: DOS booted from drive 1, the disk moved to drive 2, `CATALOG,D2` spins drive 2 (status bits 2-3) and lists it.
+    #[test]
+    fn catalog_drive2() {
+        let dsk = include_bytes!(
+            "../../../../external-sources/AppleWin-rs/bin/DOS 3.3 System Master - 680-0210-A.dsk"
+        );
+        let mut app = App::new();
+        assert!(app.insert_disk(0, dsk, "dsk"));
+        for _ in 0..9000 {
+            app.run_frame(CYCLES_PER_FRAME);
+        }
+        app.eject_disk(0);
+        assert!(app.insert_disk(1, dsk, "dsk"));
+        assert_eq!(app.disk_status() & 0b1010, 0b1000, "disk in drive 2 only");
+        app.typed.extend(b"CATALOG,D2\r".iter().copied());
+        let mut motor2 = false;
+        for _ in 0..3000 {
+            app.run_frame(CYCLES_PER_FRAME);
+            motor2 |= app.disk_status() & 4 != 0;
+            assert_eq!(app.disk_status() & 1, 0, "drive 1 spun");
+        }
+        assert!(motor2, "drive 2 never spun");
+        let sc = screen(&app);
+        assert!(sc.contains("DISK VOLUME") && sc.contains("HELLO"), "{sc}");
     }
 }

@@ -9,7 +9,8 @@ declare class AudioWorkletProcessor {
   readonly port: MessagePort;
 }
 
-export type AudioFormat = { sampleRate: number; sampleSize: number; channels: number };
+/** 16-bit samples are big-endian unless `littleEndian` (the native PS2's s16le). */
+export type AudioFormat = { sampleRate: number; sampleSize: number; channels: number; littleEndian?: boolean };
 
 // Read in small pieces, so that a filling buffer holds the emulator back (it stops feeding at 4 blocks).
 const READ_BYTES = 384 * 2 * 2;
@@ -57,7 +58,7 @@ class EmulatorPlayback extends AudioWorkletProcessor {
       const i = this.#at + Math.min(c, f.channels - 1) * bytesPerSample;
       // Snow sends 32-bit little-endian floats (22.05 kHz stereo); DingusPPC sends big-endian signed ints.
       out[c] = f.sampleSize === 32 ? Math.max(-1, Math.min(1, this.#view.getFloat32(i, true)))
-        : f.sampleSize === 16 ? this.#view.getInt16(i) / 0x8000 : this.#view.getInt8(i) / 0x80;
+        : f.sampleSize === 16 ? this.#view.getInt16(i, !!f.littleEndian) / 0x8000 : this.#view.getInt8(i) / 0x80;
     }
     this.#at += frameBytes;
   }

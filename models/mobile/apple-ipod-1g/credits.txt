@@ -1,0 +1,27 @@
+Apple iPod 1G (M8541) - credits and sources
+
+Model: Virtual Computer Museum project, own work (scripts/build.py builds it; scripts/export.py bakes and exports the GLB).
+
+Shape, proportions and layout (reference only, nothing redistributed in the GLB):
+- US design patent D469,109 "Media player" (Apple Computer, granted 2003-01-21), USPTO line drawings: public domain.
+  https://patents.google.com/patent/USD469109S1/en
+- User-supplied photos (front, top, top-hold-off, side1, rear, rear2, rear-bottom-zoomed, IPod_1G_views): eye reference only.
+- Wikimedia Commons photos, eye reference only, no pixels used:
+  - Apple_historic_iPod.JPG (CC0)
+  - Fixing_the_firewire_port_of_an_iPod_1G.jpg (CC BY-SA 2.0, purecanesugar)
+  - IPod_nano_3G_black_and_iPod_1G_5GB-2007-09-11.jpg (CC BY 2.0, garethwiscombe)
+  - IPod1stWIKIPEDIA.png (CC BY-SA 4.0, Miguelon756)
+  Full list with links and status: sources.md.
+
+Textures: procedural shaders plus masks rasterised from vector shapes and text, baked to basecolor/ORM PNGs
+(textures/). No photo pixels.
+- Apple logo: reference/logo-apple-black.svg, from https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg
+  (public domain per Commons). Trademark of Apple Inc.
+- "iPod" wordmark: reference/ipodtext.png, user-supplied vector-art image of the Apple Garamond wordmark. Trademark of Apple Inc.
+- FireWire symbol: reference/FireWire_symbol.svg, user-supplied vector file (origin not recorded in sources.md).
+  FireWire and its symbol are trademarks of Apple Inc.
+- Text: Inter (Blender's bundled Bfont), Copyright 2020 The Inter Project Authors, SIL Open Font License 1.1.
+- FCC, CE, VCCI and C-tick marks: simplified vector redraws, not the official artwork.
+
+Trademarks: Apple, the Apple logo, iPod and FireWire are trademarks of Apple Inc. This model is not endorsed by,
+sponsored by or connected to Apple Inc.

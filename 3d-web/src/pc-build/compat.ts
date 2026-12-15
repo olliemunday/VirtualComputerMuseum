@@ -5,7 +5,7 @@
 // The CPU rule follows cpu.c cpu_is_eligible(): package (Socket 3 boards also take Socket 1 CPUs), bus speed =
 // rspeed / multi within the machine's min/max bus (0.84 MHz tolerance), voltage within 0.1 V, multiplier limits.
 
-import { type Build, type BoardPart, type Bus, type PartKind, catalog, findPart, getPart } from './types';
+import { type Build, type BoardPart, type Bus, type CardKind, type PartKind, CARD_KINDS, cardPart, catalog, findPart, getPart } from './types';
 
 export interface Problem { kinds: PartKind[]; reason: string }
 export interface CheckResult { ok: boolean; reasons: string[]; notes: string[] }
@@ -19,15 +19,15 @@ function cardFits(bus: Bus, slotBuses: Bus[]): boolean {
 
 // Places the build's cards in the board's slots, the most constrained first; an 8-bit card prefers an 8-bit slot.
 // Returns card kind -> slot id, or null for a card that found no slot.
-export function assignSlots(build: Build): Partial<Record<'gpu' | 'sound', string | null>> {
+export function assignSlots(build: Build): Partial<Record<CardKind, string | null>> {
   const board = findPart('board', build.board);
   const kase = findPart('case', build.case);
-  const out: Partial<Record<'gpu' | 'sound', string | null>> = {};
+  const out: Partial<Record<CardKind, string | null>> = {};
   if (!board) return out;
-  const rank: Record<Bus, number> = { vlb: 0, pci: 1, isa16: 2, isa8: 3 };
-  const cards = (['gpu', 'sound'] as const)
-    .map((kind) => ({ kind, bus: (kind === 'gpu' ? findPart('gpu', build.gpu) : findPart('sound', build.sound))?.bus }))
-    .filter((c): c is { kind: 'gpu' | 'sound'; bus: Bus } => !!c.bus)
+  const rank: Record<Bus, number> = { agp: 0, vlb: 0, pci: 1, isa16: 2, isa8: 3 };
+  const cards = CARD_KINDS
+    .map((kind) => ({ kind, bus: cardPart(build, kind)?.bus }))
+    .filter((c): c is { kind: CardKind; bus: Bus } => !!c.bus)
     .sort((a, b) => rank[a.bus] - rank[b.bus]);
   const used = new Set<string>();
   for (const c of cards) {
@@ -68,6 +68,9 @@ export function problems(build: Build): Problem[] {
   if (kase && !kase.formFactors.includes(board.formFactor))
     add(['case', 'board'], `the ${board.name} is ${board.formFactor}; the ${kase.name} takes ${kase.formFactors.join('/')}`);
 
+  // Video: a card, or the board's built-in video (a hard disk is optional: it can boot from a floppy).
+  if (!findPart('gpu', build.gpu) && !board.onboardVideo) add(['gpu'], `no video: the ${board.name} has no built-in video, so fit a video card`);
+
   // CPU
   if (!findPart('cpu', build.cpu)) add(['cpu'], 'no CPU');
   else { const p = cpuProblem(board, build.cpu); if (p) add(['cpu', 'board'], p); }
@@ -98,8 +101,8 @@ export function problems(build: Build): Problem[] {
 
   // Cards
   const slots = assignSlots(build);
-  for (const kind of ['gpu', 'sound'] as const) {
-    const part = kind === 'gpu' ? findPart('gpu', build.gpu) : findPart('sound', build.sound);
+  for (const kind of CARD_KINDS) {
+    const part = cardPart(build, kind);
     if (!part) continue;
     const slotId = slots[kind];
     if (!slotId) {

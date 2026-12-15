@@ -1,0 +1,43 @@
+{
+  "format": "computeum-package",
+  "version": 1,
+  "api": 1,
+  "id": "example-jewel-case",
+  "name": "CD Jewel Case",
+  "author": "Example",
+  "description": "A CD jewel case with a CD slot. The front cover, inside of the cover, back liner and CD label are images in the package (art/front.png, inside.png, back.png, disc.png): swap them for any title. Click the case to open it, take the CD.",
+  "model": "model.glb",
+  "nodes": {
+    "lid": "JewelCase_Lid_Hinge",
+    "cd": "JewelCase_CD",
+    "cover": "JewelCase_FrontCover",
+    "inside": "JewelCase_FrontInsertBack",
+    "liner": "JewelCase_BackLiner",
+    "label": "JewelCase_CD_Label"
+  },
+  "media": [
+    {
+      "id": "cd",
+      "kind": "cd",
+      "label": "CD-ROM",
+      "node": "cd",
+      "model": "own"
+    }
+  ],
+  "assets": {
+    "front": "art/front.png",
+    "inside": "art/inside.png",
+    "back": "art/back.png",
+    "disc": "art/disc.png"
+  },
+  "script": "main.js",
+  "footprint": {
+    "w": 0.142,
+    "d": 0.125,
+    "h": 0.0104
+  },
+  "clearance": {
+    "w": 0.3,
+    "d": 0.16
+  }
+}

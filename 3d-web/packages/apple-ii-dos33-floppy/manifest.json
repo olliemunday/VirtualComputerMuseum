@@ -1,0 +1,33 @@
+{
+ "format": "computeum-package",
+ "version": 1,
+ "api": 1,
+ "id": "apple-ii-dos33-floppy",
+ "name": "Apple DOS 3.3 System Master",
+ "year": 1983,
+ "author": "Virtual Computer Museum",
+ "description": "The DOS 3.3 System Master (January 1, 1983) on a 140K 5.25\" disk. Put it in the Apple II's Drive 1 to boot DOS 3.3.",
+ "model": "model/5.25-floppy.glb",
+ "nodes": {
+  "d1": "Floppy525"
+ },
+ "media": [
+  {
+   "id": "d1",
+   "kind": "floppy-5.25",
+   "label": "DOS 3.3 System Master",
+   "file": "media/DOS 3.3 System Master.dsk",
+   "node": "d1"
+  }
+ ],
+ "script": "script/main.js",
+ "footprint": {
+  "w": 0.136,
+  "d": 0.136,
+  "h": 0.003
+ },
+ "clearance": {
+  "w": 0.2,
+  "d": 0.2
+ }
+}

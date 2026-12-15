@@ -16,7 +16,7 @@ Semantics are ported from open-simh `PDP18B` (`pdp18b_cpu.c`, `pdp18b_stddev.c`,
 
 ## Run
 
-In the browser it runs inside 3d-web's PDP-7 exhibit (`3d-web/pdp-7.html`, served by `imac-3d`): `3d-web/src/pdp7/pdp7.js` is a copy of `src/pdp7.js`, and `3d-web/vms/pdp7-unix/` holds a copy of `disk/`. Copy both across after changing them here.
+In the browser it runs as 3d-web's `pdp-7` machine (`?machine=pdp-7`, served by `imac-3d`; `src/pdp7-machine.ts`): `3d-web/src/pdp7/pdp7.js` is a copy of `src/pdp7.js`, and `3d-web/vms/pdp7-unix/` holds a copy of `disk/`. Copy both across after changing them here.
 
     node emulators/pdp7/test/boot-test.mjs  # boot, log in (ken/ken), ls
     node emulators/pdp7/test/io-test.mjs    # cat, cp (disk write), cat

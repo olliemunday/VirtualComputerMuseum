@@ -1,0 +1,7 @@
+[build]
+target = "wasm32-wasip1-threads"
+
+[target.wasm32-wasip1-threads]
+# Shared, imported memory is the target default; it needs a maximum. 1.5 GiB covers
+# 256 MB of guest RAM plus the display and device state.
+rustflags = ["-C", "link-arg=--max-memory=1610612736"]

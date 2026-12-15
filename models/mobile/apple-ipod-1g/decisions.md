@@ -1,0 +1,14 @@
+# Decisions
+- B1 textures: procedural/hand-built PBR only. No pixels from CC BY-SA photos (wc-07, wc-02). Credit sources in credits.txt.
+- B2 user photos (front, top, side1, rear, rear2, rear-bottom-zoomed, IPod_1G_views): reference only, no pixel reuse. Back engraving, legends, label text built as vector/decals.
+- M1 thickness: 20.3 mm.
+- M2 width 61.8 mm (S02 60.3 outlier ignored). Height 102 mm.
+- M3 select button: ~14.5 mm (photos + patent), not Apple CSS 20.7.
+- M4 patent D469,109 = iPod 1G: inferred, used for shape/layout only.
+- M5 logos: Apple logo SVG and Garamond "iPod" wordmark (reference/ipodtext.png) used as era marks, trademark note in credits.
+- Minor defaults applied: use Apple CSS/S01 aspect 1.65; corner radius ~5 mm; FireWire port standard 6-pin 8.4 x 4.5 mm; hold switch ~15 x 7.5 mm; headphone jack ~7 mm outer; wc-06 excluded (2G/3G unclear); clear acrylic case edge ignored in outline.
+- Scope fix: scope.md updated to list user-supplied photos/wordmark.
+- removed: reference/images/wc-03_IPod_1G.jpg, low res (187x296), wc-07 supersedes front.
+- removed: reference/images/wc-05_Lightmatter_ipod_1G.jpg, low res (201x320), wc-07 supersedes front.
+- removed: reference/images/wc-06_IPod_first_generation_click-wheel.jpg, variant unclear, excluded per M-minor.
+- removed: reference/images/pat-D469109_p00.png, blank patent cover sheet, unused.

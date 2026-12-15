@@ -28,14 +28,52 @@ const DENT_SHADE = 4.5;       // how much the shading exaggerates a dent's slope
 const MAX_DECALS = 90;
 const FINE_EDGE = 0.004;      // m: vertices on triangles bigger than this are not moved (the shading shows the dent there)        // scuffs and scrapes kept (the oldest goes)
 
+export type DamageParts = Record<string, { scuff: number; dents: boolean; glass?: boolean }>;
+
+/** Does mesh `m` come from the glTF node called `name`? (three.js sanitises names, and splits a node with several
+ *  materials into meshes called name, name_1, ...) */
+export function isPart(m: THREE.Object3D, name: string): boolean {
+  const clean = name.replace(/\s/g, '_').replace(/[[\].:/]/g, '');
+  for (const n of [m.userData?.name as string | undefined, m.name]) {
+    if (!n) continue;
+    for (const c of [n, n.replace(/_\d+$/, '')]) if (c === name || c === clean) return true;
+  }
+  return false;
+}
+
 /** The shell's parts (the glTF's names) and the colour of a scuff on each: bare aluminium shows bright through
  *  scraped anodising, black plastic goes grey, the chrome bezel dulls. */
-const PARTS: Record<string, { scuff: number; dents: boolean; glass?: boolean }> = {
+export const IPHONE_PARTS: DamageParts = {
   Object_4: { scuff: 0xe6e9ec, dents: true },    // the aluminium back
   Object_11: { scuff: 0x8a8d90, dents: true },   // the black plastic foot
   Object_13: { scuff: 0x9a9da2, dents: true },   // the chrome bezel round the outside
   Object_10: { scuff: 0xb0b0b0, dents: false },  // the dock connector surround
   Object_5: { scuff: 0, dents: false, glass: true },   // the front glass's black border: it cracks (phone-cracks.ts), never dents
+};
+/** The iPad: an aluminium back and sides, and the glass with its black border. */
+export const IPAD_PARTS: DamageParts = {
+  Body: { scuff: 0xe2e4e6, dents: true },
+  'Glass Bezel': { scuff: 0, dents: false, glass: true },
+};
+/** The iPhone 18 Pro Max: aluminium frame and antenna bands, frosted glass back; the front glass cracks. */
+export const IPHONE_18_PRO_PARTS: DamageParts = {
+  Side_Panel: { scuff: 0xdcd6d7, dents: true },
+  Antenna: { scuff: 0xd6c9cb, dents: true },
+  Back_Panel: { scuff: 0xe4dadc, dents: true },
+  Front_Panel: { scuff: 0, dents: false, glass: true },
+};
+/** The iPhone 16 Pro: titanium frame, frosted glass back (and its camera plateau); the front glass cracks. */
+export const IPHONE_16_PRO_PARTS: DamageParts = {
+  Side_Panel: { scuff: 0xb9b9bb, dents: true },
+  Antenna: { scuff: 0xa8a8aa, dents: true },
+  Back_Panel: { scuff: 0xc8c8ca, dents: true },
+  Back_Panel_CamBump: { scuff: 0xc8c8ca, dents: true },
+  Front_Panel: { scuff: 0, dents: false, glass: true },
+};
+/** The iPhone 4: the steel band and glass back are one part; the front glass's black border cracks. */
+export const IPHONE_4_PARTS: DamageParts = {
+  'main part.002': { scuff: 0xc4c6c9, dents: true },
+  'black front.002': { scuff: 0, dents: false, glass: true },
 };
 
 export type PhoneHit = {
@@ -74,13 +112,14 @@ function profile(s: number, floor: number): [number, number] {
   return [0.5 * (1 + Math.cos(Math.PI * k)), -0.5 * Math.PI / (1 - floor) * Math.sin(Math.PI * k)];
 }
 
-export function initPhoneDamage(model: THREE.Object3D): PhoneDamage {
+export function initPhoneDamage(model: THREE.Object3D, partNames: DamageParts = IPHONE_PARTS): PhoneDamage {
   const parts: Part[] = [];
   let decals: Decal[] = [];
   let currentUnit = 1;   // mesh units per metre of the part being prepared
   model.traverse((o) => {
     const m = o as THREE.Mesh;
-    const spec = PARTS[(m.userData?.name as string | undefined) ?? m.name];
+    const key = m.isMesh ? Object.keys(partNames).find((k) => isPart(m, k)) : undefined;
+    const spec = key ? partNames[key] : undefined;
     if (!m.isMesh || !spec) return;
     // Its own copy of the geometry (the loaded model's may be shared with a cached copy).
     m.geometry = m.geometry.clone();

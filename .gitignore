@@ -1,13 +1,12 @@
-# Computeum: git tracks the project's own code, scripts and docs only.
+# Virtual Computer Museum: git tracks the project's own code, scripts and docs only.
 # Third-party sources (each its own repo), device images, disk images, builds and binary assets stay out.
 
 # Third-party / data / scratch
-/external-sources/
 /devices/
 /emulators/iphone4/devices/
 /temp/
 /backups/
-/_archive-*/
+/archive/
 /emulators/dreamcast/Dreamcast/
 /emulators/mac/images/
 /3d-web/vms/
@@ -19,10 +18,13 @@
 **/target/
 **/node_modules/
 /3d-web/dist/
+/3d-web/site/
+/3d-web/.site-cache/
 /3d-web/src/vm/emulators/
 *.gen.ts
 /emulators/iphone4/web/build-*/
 /emulators/pc/vm/web/build/
+/emulators/saturn/web/dist/
 *.egg-info/
 __pycache__/
 *.pyc
@@ -50,13 +52,13 @@ compile_commands.json
 *.hdf
 *.vhd
 *.qcow2
-/3d-web/models/**/*.png
-/3d-web/models/**/*.jpg
-/3d-web/models/**/*.jpeg
-/3d-web/models/**/*.pdf
-/3d-web/models/**/*.ttf
-/3d-web/models/**/*.exr
-/3d-web/models/**/*.hdr
+/models/**/*.png
+/models/**/*.jpg
+/models/**/*.jpeg
+/models/**/*.pdf
+/models/**/*.ttf
+/models/**/*.exr
+/models/**/*.hdr
 /3d-web/public/gamecube/
 /3d-web/public/iphone/
 
@@ -66,12 +68,24 @@ compile_commands.json
 
 # Bundled Blender docs corpus, model source meshes, disk images, generated data
 /tools/blender-mcp-shared/blmcp/data/
-/3d-web/models/**/*.fbx
-/3d-web/models/**/*.obj
-/3d-web/models/**/*.dae
-/3d-web/models/**/*.mtl
-/3d-web/models/**/*.meta
+/models/**/*.fbx
+/models/**/*.obj
+/models/**/*.dae
+/models/**/*.mtl
+/models/**/*.meta
 *.dmg
 *.fs
 *.nvr
 /emulators/mac/vm/patches/*.js
+
+# Electron desktop app dependencies (npm install in 3d-web/desktop)
+3d-web/desktop/node_modules/
+
+# iPod 1G: user-supplied Apple firmware and what is extracted from it (never committed)
+emulators/ipod1g/firmware/
+.wrangler/
+
+# Build outputs (rebuilt from source)
+emulators/alto/vm/obj/
+emulators/alto/vm/bin/
+3d-web/public/packages/*.cpkg

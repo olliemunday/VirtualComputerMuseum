@@ -182,7 +182,7 @@ export function pickDisc(): Promise<File | null> {
  * Keyboard capture for the GameCube: click the screen to play (keys go to the console), Esc gives them back.
  * There is no mouse to capture, so no pointer lock. `isScreenHit` says whether a click landed on the screen.
  */
-export function captureGameCubeKeys(canvas: HTMLCanvasElement, gc: GameCube, isScreenHit: (e: PointerEvent) => boolean) {
+export function captureGameCubeKeys(canvas: HTMLCanvasElement, gc: Pick<GameCube, 'status' | 'key' | 'releaseKeys'>, isScreenHit: (e: PointerEvent) => boolean) {
   let active = false;
   const held = new Set<string>();
   const release = () => { active = false; for (const c of held) gc.key(false, c); held.clear(); gc.releaseKeys(); };

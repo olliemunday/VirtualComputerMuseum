@@ -29,6 +29,11 @@ export type CaseCoverSpec = {
    * as needed so it doesn't swing into the monitor. The cover stays where it was set down.
    */
   turn?: number;
+  /**
+   * Other parts that take the cover off when clicked while it is on: where the cover hardly shows from the front
+   * (the ATX case's bezel wraps over the top of it). They don't put it back; only the cover does.
+   */
+  alsoOpens?: string[];
 };
 
 export type CaseCover = {
@@ -60,10 +65,11 @@ const seg = (p: number, a: number, b: number) => THREE.MathUtils.clamp((p - a) /
 /**
  * @param occluders other things in front of it that should take the click instead (the monitor)
  * @param onSettle  called when a movement finishes (to refresh reflections)
+ * @param onToggle  called when it is told to come off (true) or go back on (false): clicked, or setOpen
  * @returns null if the model has no such cover
  */
 export function initCaseCover(model: THREE.Object3D, spec: CaseCoverSpec, occluders: THREE.Object3D[],
-  camera: THREE.Camera, canvas: HTMLCanvasElement, onSettle?: () => void): CaseCover | null {
+  camera: THREE.Camera, canvas: HTMLCanvasElement, onSettle?: () => void, onToggle?: (open: boolean) => void): CaseCover | null {
   let cover: THREE.Object3D | undefined;
   const screws: THREE.Object3D[] = [];
   model.traverse((o) => {
@@ -166,6 +172,10 @@ export function initCaseCover(model: THREE.Object3D, spec: CaseCoverSpec, occlud
   // ---- Clicking ------------------------------------------------------------------------------------
   const coverMeshes = new Set<THREE.Object3D>();
   node.traverse((o) => { if ((o as THREE.Mesh).isMesh) coverMeshes.add(o); });
+  const handleMeshes = new Set<THREE.Object3D>();
+  if (spec.alsoOpens?.length) model.traverse((o) => {
+    if (spec.alsoOpens!.includes((o.userData?.name as string | undefined) ?? o.name)) o.traverse((m) => { if ((m as THREE.Mesh).isMesh) handleMeshes.add(m); });
+  });
   const raycaster = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
   /** The cover is the first thing under the pointer (not the power button on the bezel, not the monitor in front). */
@@ -174,7 +184,7 @@ export function initCaseCover(model: THREE.Object3D, spec: CaseCoverSpec, occlud
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const first = raycaster.intersectObjects([model, ...occluders], true).find((h) => h.object.visible)?.object;
-    return !!first && coverMeshes.has(first);
+    return !!first && (coverMeshes.has(first) || (!wanted && handleMeshes.has(first)));
   };
 
   const listeners = new AbortController();
@@ -192,6 +202,7 @@ export function initCaseCover(model: THREE.Object3D, spec: CaseCoverSpec, occlud
     down = null;
     if (e.type !== 'pointerup' || Math.hypot(e.clientX - d.x, e.clientY - d.y) > CLICK_MAX_MOVE || !over(e)) return;
     wanted = !wanted;   // mid-movement, a click sends it back the way it came
+    onToggle?.(wanted);
   };
   window.addEventListener('pointerup', up, { signal });
   window.addEventListener('pointercancel', up, { signal });
@@ -205,7 +216,7 @@ export function initCaseCover(model: THREE.Object3D, spec: CaseCoverSpec, occlud
 
   return {
     get open() { return wanted; },
-    setOpen(open) { wanted = open; },
+    setOpen(open) { if (wanted === open) return; wanted = open; onToggle?.(open); },
     get version() { return version; },
     update(dt) {
       const target = wanted ? 1 : 0;

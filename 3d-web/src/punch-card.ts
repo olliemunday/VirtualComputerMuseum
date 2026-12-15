@@ -905,7 +905,7 @@ const ui = (() => {
   const root = document.createElement('aside');
   root.className = 'pc';
   root.innerHTML = `
-    <div class="pc-top"><a class="pc-back" href="/">← Computeum</a><button type="button" class="pc-icon pc-theme"></button></div>
+    <div class="pc-top"><a class="pc-back" href="/">← Virtual Computer Museum</a><button type="button" class="pc-icon pc-theme"></button></div>
     <h1>Punch cards</h1>
     <div class="pc-modes" role="group" aria-label="Mode"><button type="button" data-m="free" aria-pressed="true">Free play</button><button type="button" data-m="game" aria-pressed="false">Challenge</button></div>
     <p class="pc-lede">Before screens and disks, text went into a computer on cards. An 80-column card holds one character per column, as a pattern of holes in 12 rows. Punch a line, then feed it to the reader: light through the holes tells it what you typed.</p>

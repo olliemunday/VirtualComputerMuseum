@@ -1,0 +1,10 @@
+{
+  "format": "computeum-package", "version": 1, "api": 1,
+  "id": "example-media-case", "name": "Disk Case", "author": "Example",
+  "description": "A case with one floppy disk slot. Choose a disk image for it in the Library, open the lid and take the disk.",
+  "model": "model.glb",
+  "nodes": { "lid": "Lid", "disk": "Disk", "label": "DiskLabel" },
+  "media": [ { "id": "disk", "kind": "floppy-3.5", "label": "Disk", "node": "disk" } ],
+  "script": "main.js",
+  "footprint": { "w": 0.11, "d": 0.1, "h": 0.03 }
+}

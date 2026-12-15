@@ -9,7 +9,8 @@
 #                              (emulators/pc/docs/86box-wasm-jit-design.md): build/wasm-node-jit/src/86Box.js
 #   build-86box-wasm.sh web    Browser build for 3d-web with the JIT: build/wasm-web/src/86Box.{js,wasm,worker.js},
 #                              installed into 3d-web/src/vm/emulators/ (86Box.*). Its main() runs on the page's
-#                              emulator worker (3d-web/src/vm/worker.ts) and talks to it through src/wasm/host_js.c.
+#                              emulator worker (3d-web/src/vm/worker.ts) and talks to it through src/wasm/host_js.c
+#                              (screen, input, sound, disks, and floppy / CD-ROM swaps from the media library).
 #                              The VM's files and disk: emulators/pc/vm/web/package.sh.
 #
 # The machine runs on the program's main thread (src/wasm/wasm_main.c), so no PROXY_TO_PTHREAD.

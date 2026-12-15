@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NoWarn>$(NoWarn);CS8600;CS8601;CS8602;CS8603;CS8604;CS8618;CS8625;CS0168;CS0169;CS0219;CS0414;CS0649;CS0067;CA1416</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <WasmEnableThreads>false</WasmEnableThreads>
+    <PublishTrimmed Condition="'$(AOT)' == '1'">true</PublishTrimmed>
+    <TrimMode>partial</TrimMode>
+    <RunAOTCompilation Condition="'$(AOT)' == '1'">true</RunAOTCompilation>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <PropertyGroup>
+    <AltoLib>$(MSBuildThisFileDirectory)../../../external-sources/Contralto2/ContraltoLib/</AltoLib>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="$(AltoLib)**/*.cs"
+             Exclude="$(AltoLib)obj/**;$(AltoLib)bin/**;$(AltoLib)HighResTimer.cs;$(AltoLib)IO/HostEthernetEncapsulation.cs;$(AltoLib)IO/UDPEncapsulation.cs;$(AltoLib)IO/Printing/PdfPageSink.cs" />
+  </ItemGroup>
+</Project>

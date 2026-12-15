@@ -41,12 +41,18 @@ export type DoorFrame = {
   axis: THREE.Vector3;
 };
 
-/** The door's frame from its (shut) mesh. `outHint` is roughly the way it faces. */
-export function doorFrame(door: THREE.Mesh, outHint: THREE.Vector3): DoorFrame {
-  door.updateWorldMatrix(true, false);
-  const pos = door.geometry.getAttribute('position');
+/** The door's frame from its (shut) mesh, or, for a door that is not a mesh, every mesh under it (a door of several materials loads as a group: the SGI Indigo2's bezel). `outHint` is roughly the way it faces. */
+export function doorFrame(door: THREE.Object3D, outHint: THREE.Vector3): DoorFrame {
+  door.updateWorldMatrix(true, true);
   const pts: THREE.Vector3[] = [];
-  for (let i = 0; i < pos.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(door.matrixWorld));
+  // A door that is a mesh is measured by its own geometry (not its children: the G3's finger grommet).
+  const meshes: THREE.Mesh[] = [];
+  if ((door as THREE.Mesh).isMesh) meshes.push(door as THREE.Mesh);
+  else door.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
+  for (const m of meshes) {
+    const pos = m.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+  }
   const c = new THREE.Vector3();
   for (const p of pts) c.add(p);
   c.divideScalar(pts.length);
@@ -104,7 +110,7 @@ export type IoDoor = {
  * @param door      the door mesh (its children, the finger grommet, go with it)
  * @param occluders what can hide it from the pointer (the machine's shell, the keyboard, the mouse)
  */
-export function initIoDoor(door: THREE.Mesh, outHint: THREE.Vector3, maxDegrees: number, occluders: THREE.Object3D[],
+export function initIoDoor(door: THREE.Object3D, outHint: THREE.Vector3, maxDegrees: number, occluders: THREE.Object3D[],
   camera: THREE.Camera, canvas: HTMLCanvasElement, onChange?: () => void): IoDoor {
   const f = doorFrame(door, outHint);
   const parent = door.parent!;

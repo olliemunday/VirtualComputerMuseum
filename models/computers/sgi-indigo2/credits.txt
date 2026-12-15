@@ -1,0 +1,36 @@
+Computeum SGI Indigo2 reference credits (round 1)
+Wikimedia Commons (fetched via API with descriptive UA):
+- SGI Indigo2 Front.jpg / SGI Indigo2 back.jpg: Rules666, CC BY-SA 4.0
+- SGI Indigo2 (1).jpg: unicron1bot, CC BY 2.0
+- SGI Indigo2 mit Maya (15427760576).jpg and SGI Indigo 2 (1).jpg: Kai Wegner, CC BY 2.0
+- (removed from folder) SGI Indigo2 High Impact next to an SGI Espressigo.jpg: Morn, CC BY-SA 3.0
+- SGI Indigo2 logo.svg: Silicon Graphics, Inc., 1993, Public domain (as stated on Commons)
+- (removed, wrong era) 1999 tricolour logo and SGI Logo.svg by Aonc: not used
+Documents (SGI copyright, used as private reference, not redistributed): Indigo2 IMPACT Owner's Guide 007-2849-004 (web-docs.gsi.de mirror); Indigo2 IMPACT 10000 datasheet (siliconbunny mirror); SGI hardware reference Monitors/Keyboard-Mouse chapters (erikarn.github.io mirror).
+SGI logos are trademarks of their owners; use for a museum model only.
+
+Round 2 additions
+- commons_SGI_Indy_CRT_Keyboard_Mouse.jpg: Thomas Kaiser, CC BY-SA 3.0 (Wikimedia Commons)
+- commons_SGI_CRT_monitors_unicron1bot.jpg: unicron1bot, CC BY 2.0
+- commons_SGI_RT6856T_keyboard_Patterson.jpg: Blake Patterson, CC BY 2.0
+- obsolyte_i2_*.jpg (zx.net.nz mirror of obsolyte.com Indigo2 page): copyright owner unknown, licence not stated; private reference only, do not redistribute
+- hcm_nl_Indigo-2-Front.jpg: (c) HomeComputerMuseum.nl; private reference only (colour sampling)
+- techpubs_wiki_I2_Teal_Rear.jpg: tech-pubs.net wiki; page shows CC BY-NC-SA icon, uploader not recorded; reference only
+- enwiki_Silicon_Graphics_logo.png: English Wikipedia, non-free/fair use; visual reference only, not for redistribution
+- Documents (SGI copyright, private reference): Indigo2 Workstation Owner's Guide 007-9096-050 (irix7.com), colormarking.pdf (erikarn.github.io), Sony/Sun/SGI 17e10-17e11 PC installation manual (archive.org manualsonline)
+- Extracted PNG renders of guide figures are SGI copyright, private reference only.
+
+Condense 2026-11-21: source PDFs removed; text notes in reference/extracted/, guide figures kept as reference-only PNGs. Reference-only items are never sampled into shipped assets.
+
+Logo SVGs (user revision 2026-11-21: logos are SVG-derived, built by scripts/make_logo_svgs.py into reference/logos/)
+- reference/logos/indigo2_logo_1993.svg: unchanged copy of Commons "SGI Indigo2 logo.svg" (Silicon Graphics, Inc., 1993; public domain as stated on Commons). Used for the bezel print and the rear system label.
+- reference/logos/siliconGraphics_wordmark.svg: the "SiliconGraphics" line only, rewritten as absolute cubic paths (ids "silicon", "graphics") from reference/silicon-graphics-logo-svg-vector.svg. That source is a third-party logo-vector download; the site it came from was not recorded, the file has no metadata, and its licence is not stated. FLAG: replace with a known-licence vector if one is found.
+- reference/logos/sgi_cube_badge.svg: authored in scripts/make_logo_svgs.py as geometry (six rounded triangular rings in a pointy-top hexagon), proportions judged by eye from the badge in commons_SGI_Indigo2_Front.jpg (Rules666, CC BY-SA 4.0). No pixels traced. Not the 1999 logo.
+- All three are Silicon Graphics, Inc. trademarks; use for a museum model only.
+Other print geometry
+- Key legends, LED labels and sticker fine print use Blender's built-in Bfont (ships with Blender). They are not logos.
+- Rear sticker wording (maker line, MADE IN SWITZERLAND, model number, rating text) is transcribed from commons_SGI_Indigo2_back.jpg (Rules666, CC BY-SA 4.0). No pixels were used.
+
+Round 3 additions (reference/images/monitor/, added by the user)
+- 1_a7dae5091d700c2bdd0e9d9162e46f41.jpg and its (1)..(5) variants: seller-style photos of an SGI CM2198MSG monitor; source and owner unknown, licence not stated; private reference only, do not redistribute. No pixels used in textures.
+- commons_SGI_Indigo_2_1_Wegner.jpg: Wikimedia Commons, CC BY 2.0 per earlier notes (author 'Wegner' from the file name; check the file page before redistribution); reference only.

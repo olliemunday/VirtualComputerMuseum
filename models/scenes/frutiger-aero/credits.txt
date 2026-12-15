@@ -1,0 +1,45 @@
+Frutiger Aero home office (Virtual Computer Museum environment)
+
+Original work for the Virtual Computer Museum, plus the CC0 assets listed below (all from Poly Haven, licence CC0 1.0,
+https://polyhaven.com/license). Downloaded copies live in assets/ (not committed).
+
+- Geometry: scripts/build.py (room) and scripts/exterior.py (landscape), Blender 5.2, bmesh / modifiers /
+  geometry nodes. Towers, skybridge, podiums, biodome, wind turbines and the terrain / lake are modelled
+  in code; the cumulus clouds are a geometry-nodes fog volume eroded by noise. The bubble dome over the city,
+  the extra blue glass towers and the office decor (ceiling island, downlights, door, lime glass leaf partition,
+  reception counter, columns, planters, lounge table, accent panel) are modelled in code too.
+- Light: Blender's physical sky (Sky Texture, multiple scattering) + a matching sun lamp. No photographs or
+  HDRIs are used anywhere.
+- Materials: Blender node materials (procedural + the scanned textures below), baked by scripts/bake.py
+  to basecolor / normal / ORM / lightmap atlases for the room, top-down Cycles renders for the meadow,
+  vertex-colour light bakes for the plants, and an 8192 x 4096 Cycles panorama for the far landscape.
+- Aurora panel image: generated with numpy in scripts/bake.py.
+
+Third-party assets (CC0, Poly Haven)
+Textures
+- "White Plaster 02" by Rob Tuytel - https://polyhaven.com/a/white_plaster_02 (walls, ceiling)
+- "Rough Linen" by colormass (photography) and Rico Cilliers (processing) - https://polyhaven.com/a/rough_linen
+  (egg-chair upholstery, rug)
+- "Leafy Grass" by Charlotte Baglioni - https://polyhaven.com/a/leafy_grass (meadow ground)
+- "Aerial Grass Rock" by Rob Tuytel - https://polyhaven.com/a/aerial_grass_rock (distant meadow / hills)
+- "Coast Sand 02" by Rob Tuytel - https://polyhaven.com/a/coast_sand_02 (lake shore and bed)
+  (downloaded, unused: "Forrest Ground 01" - https://polyhaven.com/a/forrest_ground_01)
+Models
+- "Potted Plant 01" by Rico Cilliers - https://polyhaven.com/a/potted_plant_01 (back-left planter)
+- "Potted Plant 02" by Rico Cilliers - https://polyhaven.com/a/potted_plant_02 (front-right planter)
+- "Grass Medium 01" by Rob Tuytel, Rico Cilliers - https://polyhaven.com/a/grass_medium_01 (meadow, panorama)
+- "Grass Medium 02" by Rico Cilliers - https://polyhaven.com/a/grass_medium_02 (meadow; instanced by the glass)
+- "Dandelion 01" by Rob Tuytel, Rico Cilliers - https://polyhaven.com/a/dandelion_01 (wildflowers: meadow, hills, near zone)
+- "Celandine 01" by Rob Tuytel, Rico Cilliers - https://polyhaven.com/a/celandine_01 (wildflowers)
+- "Flower Gazania" by James Ray Cock, Jenelle van Heerden - https://polyhaven.com/a/flower_gazania (wildflowers)
+- "Shrub 02" by Rico Cilliers - https://polyhaven.com/a/shrub_02 (hedge, bushes, sky gardens)
+- "Shrub 04" by Rico Cilliers - https://polyhaven.com/a/shrub_04 (bushes; the two planter trees in the room)
+- "Fern 02" by Rob Tuytel, Rico Cilliers - https://polyhaven.com/a/fern_02 (imported, not placed)
+- "Jacaranda Tree" by Rob Tuytel, Rico Cilliers - https://polyhaven.com/a/jacaranda_tree
+  (near trees: reduced copy; groves, forest edge, biodome and roof-dome trees in the panorama)
+- "Boulder 01" by Rico Cilliers - https://polyhaven.com/a/boulder_01 (rocks by the lake)
+- "Rock 07" by Jenelle van Heerden - https://polyhaven.com/a/rock_07 (imported, not placed)
+  (downloaded, unused: "Rock 09" - https://polyhaven.com/a/rock_09, "Nettle Plant" - https://polyhaven.com/a/nettle_plant,
+   "Shrub 03" - https://polyhaven.com/a/shrub_03, "Grass Bermuda 01" - https://polyhaven.com/a/grass_bermuda_01)
+
+Layout follows the earlier procedural three.js room in 3d-web/src/aero-office.ts.

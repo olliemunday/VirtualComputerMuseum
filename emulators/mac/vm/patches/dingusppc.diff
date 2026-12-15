@@ -8978,6 +8978,72 @@ index 10688989..21d1c2db 100644
      }
      this->r_dev_ctrl = new_ctrl;
  }
+diff --git a/devices/common/ata/atahd.cpp b/devices/common/ata/atahd.cpp
+index 24509619..b51e99dc 100644
+--- a/devices/common/ata/atahd.cpp
++++ b/devices/common/ata/atahd.cpp
+@@ -122,6 +122,27 @@ bool AtaHardDisk::is_ready_for_machine() {
+     return this->img_size;
+ }
+ 
++// How often a command whose data is still being fetched checks again (emulated time).
++#define MEDIA_WAIT_NS USECS_TO_NSECS(500)
++
++bool AtaHardDisk::media_ready(uint32_t sec_count, bool lba48) {
++    if (sec_count == 0)
++        sec_count = lba48 ? 65536 : 256;
++    uint64_t offset = this->get_lba(lba48) * ATA_HD_SEC_SIZE;
++    if (hdd_img.ready(offset, uint64_t(sec_count) * ATA_HD_SEC_SIZE))
++        return true;
++    // Busy until it is: the guest's driver sees a slow drive, not a frozen machine.
++    TimerManager::get_instance()->add_oneshot_timer(this->media_wait_timer, MEDIA_WAIT_NS,
++        [this](uint64_t, uint64_t) { this->perform_command(); });
++    return false;
++}
++
++void AtaHardDisk::device_reset(bool is_soft_reset) {
++    if (this->media_wait_timer.active)
++        TimerManager::get_instance()->cancel_timer(this->media_wait_timer);
++    AtaBaseDevice::device_reset(is_soft_reset);
++}
++
+ int AtaHardDisk::perform_command() {
+ 
+     LOG_F(ATA_COMMAND, "%s: running ATA command 0x%X", this->get_name_and_unit_address().c_str(), this->r_command);
+@@ -168,6 +189,8 @@ int AtaHardDisk::perform_command() {
+     case READ_DMA:
+     case READ_DMA_NR: {
+             uint32_t sec_count = this->r_sect_count | (lba48 ? (this->r_countx << 8) : 0);
++            if (!this->media_ready(sec_count, lba48))
++                break;   // BSY stays set
+             if (sec_count == 0)
+                 sec_count = lba48 ? 65536 : 256;
+             int      xfer_size = sec_count * ATA_HD_SEC_SIZE;
+@@ -235,6 +258,8 @@ int AtaHardDisk::perform_command() {
+     case WRITE_DMA:
+     case WRITE_DMA_NR: {
+             uint32_t sec_count = this->r_sect_count | (lba48 ? (this->r_countx << 8) : 0);
++            if (!this->media_ready(sec_count, lba48))
++                break;   // BSY stays set (a partial chunk write reads the chunk first)
+             if (sec_count == 0)
+                 sec_count = lba48 ? 65536 : 256;
+             uint32_t xfer_size = sec_count * ATA_HD_SEC_SIZE;
+diff --git a/devices/common/ata/atahd.h b/devices/common/ata/atahd.h
+index 8447bf22..8f33fcdc 100644
+--- a/devices/common/ata/atahd.h
++++ b/devices/common/ata/atahd.h
+@@ -90,6 +90,11 @@ private:
+     char * buffer = new char[1 <<17];
+     
+     TimerInfo signal_ready_timer;
++    // A read or write whose data is not here yet (a disk streamed over the network): the drive stays busy and the
++    // command runs again when this fires, so the guest keeps running instead of the emulator blocking.
++    TimerInfo media_wait_timer;
++    bool media_ready(uint32_t sec_count_reg, bool lba48);
++    void device_reset(bool is_soft_reset) override;
+ };
+ 
+ #endif // ATA_HARD_DISK_H
 diff --git a/devices/common/ata/atapicdrom.h b/devices/common/ata/atapicdrom.h
 index a7f9eaed..3217dec1 100644
 --- a/devices/common/ata/atapicdrom.h
@@ -9188,6 +9254,48 @@ index f3cd2bff..ee5b2ba8 100644
  
      int get_apple_page_49(uint8_t subpage, uint8_t ctrl,
                            uint8_t *out_ptr, int avail_len);
+diff --git a/devices/common/viacuda.cpp b/devices/common/viacuda.cpp
+index c6ddd336..f610cc36 100644
+--- a/devices/common/viacuda.cpp
++++ b/devices/common/viacuda.cpp
+@@ -786,6 +786,18 @@ void ViaCuda::autopoll_handler() {
+     // means an active byte transfer is in progress in either direction.
+     // The real Cuda is single-threaded and would never enter its idle
+     // loop during a transaction.
++    // DEBUG(input-stall): count consecutive passes where ADB input cannot flow and log once
++    // per ~5 s of passes. Remove once the dead keyboard/mouse bug is found.
++    static uint32_t stall_passes = 0;
++    if (!this->old_tip || !this->autopoll_enabled) {
++        if (++stall_passes % 20000 == 0)
++            LOG_F(INFO, "Cuda[stall]: %u passes, tip=%d autopoll=%d treq=%d sync=%d in_count=%d",
++                  stall_passes, this->old_tip, (int)this->autopoll_enabled, this->treq,
++                  (int)this->is_sync_state, (int)this->in_count);
++    } else {
++        stall_passes = 0;
++    }
++
+     if (!this->old_tip) {
+         return;
+     }
+@@ -794,7 +806,8 @@ void ViaCuda::autopoll_handler() {
+ 
+     if (poll_command) {
+         if (!this->old_tip || !this->treq) {
+-            LOG_F(WARNING, "Cuda transaction probably in progress");
++            LOG_F(WARNING, "Cuda transaction probably in progress (treq=%d, sr_timer=%d, treq_timer=%d)",
++                  this->treq, (int)this->sr_timer.active, (int)this->treq_timer.active);
+         }
+ 
+         this->adb_snoop_keyboard(poll_command, this->adb_bus_obj->get_output_buf(),
+@@ -867,6 +880,8 @@ void ViaCuda::autopoll_handler() {
+ 
+ void ViaCuda::disable_async_packets() {
+     // disable autopolling of ADB devices
++    if (this->autopoll_enabled)
++        LOG_F(INFO, "Cuda: autopoll disabled by leaving sync state");
+     this->autopoll_enabled              = false;
+     this->do_post_keyboard_state_events = false;
+ 
 diff --git a/devices/sound/soundserver.h b/devices/sound/soundserver.h
 index c70354f2..37579333 100644
 --- a/devices/sound/soundserver.h
@@ -9380,7 +9488,7 @@ index bc67dd71..9926392d 100644
          impl->status = SND_STREAM_CLOSED;
          return;
 diff --git a/devices/storage/cdromdrive.cpp b/devices/storage/cdromdrive.cpp
-index a6549e64..cc83bdce 100644
+index a6549e64..3cb6ee5d 100644
 --- a/devices/storage/cdromdrive.cpp
 +++ b/devices/storage/cdromdrive.cpp
 @@ -32,6 +32,8 @@ along with this program.  If not, see <https://www.gnu.org/licenses/>.
@@ -9392,7 +9500,7 @@ index a6549e64..cc83bdce 100644
  
      this->is_writeable = false;
  }
-@@ -54,6 +56,49 @@ void CdromDrive::insert_image_event_handler(CdromImageEvent& event) {
+@@ -54,6 +56,52 @@ void CdromDrive::insert_image_event_handler(CdromImageEvent& event) {
      }
  }
  
@@ -9432,7 +9540,10 @@ index a6549e64..cc83bdce 100644
 +void CdromDrive::press_eject_button() {
 +    if (this->tray_open) {
 +        this->close_tray();
-+    } else if (this->drive_locked) {
++    } else if (this->drive_locked && this->medium_present()) {
++        // Mac OS locks the drive at startup even when it is empty. On a real Mac the button then asks the
++        // OS to eject (it unmounts and opens the tray itself); that request is not emulated, so an empty
++        // drive just opens (nothing to unmount), and one with a disc waits for the OS (Finder: Eject).
 +        LOG_F(INFO, "CD-ROM: eject button ignored, the drive is locked");
 +    } else {
 +        this->open_tray();
@@ -9442,7 +9553,7 @@ index a6549e64..cc83bdce 100644
  bool CdromDrive::consume_media_change() {
      bool pending = this->media_change_pending;
      this->media_change_pending = false;
-@@ -61,6 +106,9 @@ bool CdromDrive::consume_media_change() {
+@@ -61,6 +109,9 @@ bool CdromDrive::consume_media_change() {
  }
  
  bool CdromDrive::insert_image(const std::string& filename) {
@@ -11818,3 +11929,88 @@ index cc0e0995..3e5f8fb7 100644
  #else
  	#define LOGURU_PTHREADS    1
  	#define LOGURU_WINTHREADS  0
+diff --git a/utils/imgfile.h b/utils/imgfile.h
+index efd93462..73038ad7 100644
+--- a/utils/imgfile.h
++++ b/utils/imgfile.h
+@@ -42,6 +42,9 @@ public:
+ 
+     uint64_t read(void* buf, uint64_t offset, uint64_t length) const;
+     uint64_t write(const void* buf, uint64_t offset, uint64_t length);
++    // Whether offset..offset+length can be read or written now without waiting (a disk streamed over the network
++    // may not be here yet: it is being fetched). False: try again shortly. Local images are always ready.
++    bool ready(uint64_t offset, uint64_t length) const;
+ private:
+     class Impl; // Holds private fields
+     std::unique_ptr<Impl> impl;
+diff --git a/utils/imgfile_sdl.cpp b/utils/imgfile_sdl.cpp
+index 10737511..91205401 100644
+--- a/utils/imgfile_sdl.cpp
++++ b/utils/imgfile_sdl.cpp
+@@ -94,6 +94,11 @@ uint64_t ImgFile::size() const
+     return impl->backend->size();
+ }
+ 
++bool ImgFile::ready(uint64_t, uint64_t) const
++{
++    return true;
++}
++
+ uint64_t ImgFile::read(void* buf, uint64_t offset, uint64_t length) const
+ {
+     if (!impl->backend) {
+diff --git a/utils/metaimgfile.cpp b/utils/metaimgfile.cpp
+index 3fd09d06..a7dad96f 100644
+--- a/utils/metaimgfile.cpp
++++ b/utils/metaimgfile.cpp
+@@ -367,6 +367,22 @@ uint64_t MetaImgFile::read(void* buf, uint64_t offset, uint64_t length) const
+     return pos - offset;
+ }
+ 
++bool MetaImgFile::ready(uint64_t offset, uint64_t length) const
++{
++    uint64_t end = offset + length;
++    for (auto it = this->chunks.begin(); it != this->chunks.end(); it++) {
++        MetaChunk *chunk = it->get();
++        if (end <= chunk->chunk_begin)
++            break;
++        if (offset < chunk->chunk_end) {
++            uint64_t b = std::max(chunk->chunk_begin, offset), e = std::min(chunk->chunk_end, end);
++            if (!chunk->ready(b - chunk->chunk_begin + chunk->src_offset, e - b))
++                return false;
++        }
++    }
++    return true;
++}
++
+ uint64_t MetaImgFile::write(const void* buf, uint64_t offset, uint64_t length)
+ {
+     uint64_t end = offset + length;
+diff --git a/utils/metaimgfile.h b/utils/metaimgfile.h
+index 0f4146ca..0816bb2b 100644
+--- a/utils/metaimgfile.h
++++ b/utils/metaimgfile.h
+@@ -34,6 +34,7 @@ public:
+     virtual ~MetaChunk();
+     virtual uint64_t read(void* buf, uint64_t offset, uint64_t length) const = 0;
+     virtual uint64_t write(const void* buf, uint64_t offset, uint64_t length) = 0;
++    virtual bool ready(uint64_t, uint64_t) const { return true; }   // see ImgFile::ready
+     void set_chunk(uint64_t src_offset, uint64_t begin, uint64_t size);
+     void set_chunk_begin(uint64_t begin);
+     void set_chunk_size(uint64_t size);
+@@ -49,6 +50,7 @@ public:
+     virtual ~FileMetaChunk();
+     virtual uint64_t read(void* buf, uint64_t offset, uint64_t length) const override;
+     virtual uint64_t write(const void* buf, uint64_t offset, uint64_t length) override;
++    virtual bool ready(uint64_t offset, uint64_t length) const override { return image.ready(offset, length); }
+     ImgFile image;
+     bool is_opened = false;
+     uint64_t image_size = 0;
+@@ -75,6 +77,7 @@ public:
+ 
+     uint64_t read(void* buf, uint64_t offset, uint64_t length) const;
+     uint64_t write(const void* buf, uint64_t offset, uint64_t length);
++    bool ready(uint64_t offset, uint64_t length) const;   // see ImgFile::ready
+ private:
+     std::vector<std::unique_ptr<MetaChunk>> chunks;
+     void add_partitions_from_image(std::unique_ptr<FileMetaChunk> file);

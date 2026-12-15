@@ -31,12 +31,55 @@
     },
     {
       "name": "iphone4-web",
-      "runtimeExecutable": "node",
+      "runtimeExecutable": "env",
       "runtimeArgs": [
+        "DEVICES_ROOT=/Volumes/Extreme Pro/Projects/Virtual iMac/devices",
+        "SNAPSHOTS_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/snapshots",
+        "DEVICE_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148",
+        "DEVICE_BOOTED_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148-booted",
+        "DEVICE_GL_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148-gl",
+        "DEVICE_AGENT_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148-agent",
+        "node",
         "emulators/iphone4/web/server.mjs",
         "8090"
       ],
       "port": 8090
+    },
+    {
+      "name": "saturn-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "emulators/saturn/web/server.mjs",
+        "8091"
+      ],
+      "port": 8091
+    },
+    {
+      "name": "alto-web",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "cd / && cd '/Volumes/Extreme Pro/Projects/Virtual iMac/emulators/alto/web' && exec /usr/bin/python3 -m http.server 8092"
+      ],
+      "port": 8092
+    },
+    {
+      "name": "intellec8-web",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "emulators/intellec8/web/server.mjs",
+        "8093"
+      ],
+      "port": 8093
+    },
+    {
+      "name": "site-static",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "3d-web/deploy/serve-site.mjs",
+        "8788"
+      ],
+      "port": 8788
     }
   ]
 }

@@ -12,30 +12,64 @@
 // (accessories/chooser.ts), redraws shadows when anything moves, and disposes it on removal or a machine switch.
 //
 // The hand (AccessoryContext.hold): something held follows the pointer over the table, a little lifted over a soft
-// contact shadow, tinted green where it can be put down (on the table, clear of the machine, its peripherals, the
-// placard and other things) and red where it cannot. A click puts it down (a short settle); the wheel or Q / E turn
+// contact shadow, tinted green where it can be put down (on the table, clear of the machine, its peripherals
+// and other things) and red where it cannot. A click puts it down (a short settle); the wheel or Q / E turn
 // it in 15 degree steps; Esc or a right-click gives it back. On touch: drag it, lift the finger to put it down.
 //
-// Rules: one of each accessory at a time (picking it again in the menu takes it away). On a machine switch all of
-// them are taken away (the table is reused for the next machine, which could land on them).
+// Rules: each thing on the table has a key (AccessoryInstance list `key`): the accessory's id, or for a `multi` one
+// (a package object) `<id>#<copy>`, so every copy put down is its own thing with its own state and disks. Remove takes
+// it away for good (AccessoryInstance.removed, then dispose); a machine switch only disposes them (the table is reused
+// for the next machine, which could land on them) and media/scene.ts brings them back by key.
+import { openPackage } from './package/manifest';
+import { packageAccessory } from './package/accessory';
+import { ensureTemplates } from './package/media';
 import * as THREE from 'three';
 import { TABLE_TOP } from './environments';
 import { HINT_CSS } from './capture';
 import type { View } from './camera';
-import type { Accessory, AccessoryContext, AccessoryInstance, AccessoryTarget } from './accessories/types';
-import { WIN31_BOX } from './accessories/win31-box';
-import { EDGE, VIEW, findSpot, hiddenShare, outOfView, spotCost, type TableScene } from './accessories/placement';
+import type { Accessory, AccessoryContext, AccessoryInstance, AccessoryTarget, SpawnInfo } from './accessories/types';
+import { EDGE, findSpot, type TableScene } from './accessories/placement';
 import { Timeline, tweenTo, easeOut, easeIn } from './accessories/anim';
 import { createChooser } from './accessories/chooser';
-import type { HandItem } from './accessories/types';
+import type { HandItem, IntoTarget } from './accessories/types';
 
 export type { Accessory, AccessoryInstance } from './accessories/types';
 
-/** The accessories on offer, in menu order. */
-export const ACCESSORIES: Accessory[] = [WIN31_BOX];
+/** The accessories on offer, in menu order: all from packages (the built-in boxes are packages/, loaded in main.ts). */
+export const ACCESSORIES: Accessory[] = [];
+/** Accessories from imported packages (src/package): added to or taken off the menu's list at run time. */
+export function registerAccessory(def: Accessory) {
+  const i = ACCESSORIES.findIndex((a) => a.id === def.id);
+  if (i >= 0) ACCESSORIES[i] = def; else ACCESSORIES.push(def);
+  for (const cb of [...registered]) cb();
+}
+const registered = new Set<() => void>();
+let allLoaded = false;
+/** The packages have all been opened (main.ts): an accessory not registered by now is not coming. */
+export function accessoriesLoaded() {
+  allLoaded = true;
+  for (const cb of [...registered]) cb();
+}
+/** Resolves true once the accessory (a def id) is registered, false if every package has loaded without it. */
+export function whenRegistered(defId: string): Promise<boolean> {
+  return new Promise((resolve) => {
+    const check = () => {
+      const ok = ACCESSORIES.some((a) => a.id === defId);
+      if (!ok && !allLoaded) return false;
+      registered.delete(check);
+      resolve(ok);
+      return true;
+    };
+    if (!check()) registered.add(check);
+  });
+}
+export function unregisterAccessory(id: string) {
+  const i = ACCESSORIES.findIndex((a) => a.id === id);
+  if (i >= 0) ACCESSORIES.splice(i, 1);
+}
 
 const S = 'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"';
-/** An accessory's line icon (as icons.ts machineIcon). */
+/** An accessory's line icon. */
 export function accessoryIcon(a: Accessory, size = 48): string {
   return `<svg width="${size}" height="${size}" viewBox="0 0 48 48" ${S} aria-hidden="true">${a.icon}</svg>`;
 }
@@ -46,9 +80,24 @@ export type AccessoryStage = {
   table: THREE.Object3D;
   /** Its home view: accessories are placed where this view sees them. */
   home: View;
-  /** Everything of it standing on the table (machine, peripherals, monitor, speakers, placard): accessories keep clear of them. */
+  /** Everything of it standing on the table (machine, peripherals, monitor, speakers): accessories keep clear of them. */
   parts(): THREE.Object3D[];
 };
+
+/**
+ * How to spawn: `hand` into the user's hand (what the menu does), `at` (world x, z, turn) instead of a free spot, `pose`
+ * (with `hand`) the held part's world pose to start from (taken out of a box: it is lifted from where the box left it).
+ */
+export type SpawnOpts = {
+  hand?: boolean; at?: { x: number; z: number; yaw: number }; pose?: { pos: THREE.Vector3; quat: THREE.Quaternion };
+  /** Bring back the copy with this key as it was left (media/scene.ts restoring a table). Without it a new copy is put down. */
+  restore?: string;
+};
+/** One thing on the table. */
+export type AccessoryEntry = { key: string; def: Accessory; instance: AccessoryInstance };
+/** The accessory id of a key (`pkg:x#copy` -> `pkg:x`). */
+export const defIdOf = (key: string) => { const i = key.indexOf('#'); return i < 0 ? key : key.slice(0, i); };
+const newCopyId = () => `${Date.now().toString(36)}${crypto.getRandomValues(new Uint32Array(1))[0].toString(36)}`;
 
 export type Accessories = {
   /** The machine on show is ready (accessories can be spawned). */
@@ -57,16 +106,25 @@ export type Accessories = {
   unbind(): void;
   /**
    * Put one on the table: in the user's hand to put down (`hand`: what the menu does), or placed automatically.
-   * Resolves false when it cannot (already there, no machine, a switch meanwhile).
+   * Resolves false when it cannot (already there and not `multi`, no machine, a switch meanwhile).
    */
-  spawn(id: string, o?: { hand?: boolean }): Promise<boolean>;
+  spawn(id: string, o?: SpawnOpts): Promise<boolean>;
+  /**
+   * Put one that is not in the menu on the table (a media item: media/item.ts), as `spawn`. `at`: stand it there
+   * (world x, z, turn) instead of on a free spot.
+   */
+  spawnDef(def: Accessory, o?: SpawnOpts): Promise<boolean>;
+  /** Say something in the hint line for a few seconds. */
+  notice(text: string, ms?: number): void;
+  /** Take it off the table for good (a key, or an accessory id: every copy of it). */
   remove(id: string): void;
+  /** Take everything away for a while (dispose only: nothing is forgotten). */
   clear(): void;
-  /** On the table (or loading). */
+  /** On the table (or loading): a key, or an accessory id (any copy of it). */
   has(id: string): boolean;
   readonly ready: boolean;
   /** The ones on the table, in the order spawned. */
-  readonly list: { def: Accessory; instance: AccessoryInstance }[];
+  readonly list: AccessoryEntry[];
   /** Advance their animations (every frame). */
   update(dt: number): void;
   /** Changes whenever one moves, comes or goes (shadows). */
@@ -81,6 +139,8 @@ export type Accessories = {
   turnHand(steps: number): void;
   /** Give back what is held (as Esc). */
   cancelHand(): void;
+  /** Put what is held into where it can go back (a disk into its packet), as a click over it would. */
+  putBack(): boolean;
 };
 
 const CLICK_MAX_MOVE = 5;    // px, as desk-mouse.ts
@@ -93,13 +153,15 @@ const OK_TINT = new THREE.Color(0.02, 0.09, 0.03), BAD_TINT = new THREE.Color(0.
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 const HOLD_HINT = () => (coarse() ? 'Drag to a free spot · lift to place' : 'Click to place · Scroll to turn · Esc to cancel');
 const BAD_HINT = () => (coarse() ? 'No room here · drag to a free spot' : 'No room here · Scroll to turn · Esc to cancel');
+/** HandItem.into as a list. */
+const intoList = (item: HandItem): IntoTarget[] => (item.into ? (Array.isArray(item.into) ? item.into : [item.into]) : []);
 
 /**
  * Give the meshes under `obj` their own copies of their (lit, opaque) materials while it is tinted: the GLB shares
  * materials between parts (the six disks share one mesh), so tinting the originals would light the others too.
  */
 function ownMaterials(obj: THREE.Object3D) {
-  const meshes = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
+  const meshes = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), assigned = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>(), copies = new Map<THREE.Material, THREE.MeshStandardMaterial>();
   obj.traverse((n) => {
     const m = n as THREE.Mesh;
     if (!m.isMesh) return;
@@ -110,13 +172,25 @@ function ownMaterials(obj: THREE.Object3D) {
     };
     meshes.set(m, m.material);
     m.material = Array.isArray(m.material) ? m.material.map(swap) : swap(m.material);
+    assigned.set(m, m.material);
   });
   const base = new Map([...copies.values()].map((c) => [c, c.emissive.clone()]));
   return {
     /** Its own emissive plus `c` (null: as it was). */
     tint(c: THREE.Color | null) { for (const [m, b] of base) { m.emissive.copy(b); if (c) m.emissive.add(c); } },
     /** The shared materials back; the copies freed (not their textures, which are the originals'). */
-    restore() { for (const [m, mat] of meshes) m.material = mat; copies.forEach((c) => c.dispose()); },
+    restore() {
+      for (const [m, mat] of meshes) {
+        if (m.material === assigned.get(m)) { m.material = mat; continue; }
+        // A package script swapped this mesh's material while it glowed (it copied our glowing copy, or put its own, e.g.
+        // a label texture): keep that one, never the old shared one, and take our glow off it.
+        for (const x of Array.isArray(m.material) ? m.material : [m.material]) {
+          const e = (x as THREE.MeshStandardMaterial).emissive;
+          if (e && !copies.has(x)) { e.sub(GLOW); e.r = Math.max(0, e.r); e.g = Math.max(0, e.g); e.b = Math.max(0, e.b); }
+        }
+      }
+      copies.forEach((c) => c.dispose());
+    },
   };
 }
 type Owned = ReturnType<typeof ownMaterials>;
@@ -173,12 +247,12 @@ function meshBoxes(roots: THREE.Object3D[], skip?: THREE.Object3D): THREE.Box3[]
 
 export function initAccessories(o: {
   scene: THREE.Scene; camera: THREE.PerspectiveCamera; canvas: HTMLCanvasElement;
-  loadGlb: (file: string) => Promise<THREE.Object3D>; glossEnv: THREE.Texture; maxAnisotropy: number;
+  loadGlb: (file: string) => Promise<THREE.Object3D>; parseGlb: (bytes: ArrayBuffer) => Promise<THREE.Object3D>; glossEnv: THREE.Texture; maxAnisotropy: number;
 }): Accessories {
   const { scene, camera, canvas } = o;
   let stage: AccessoryStage | null = null;
   let generation = 0;
-  const list: { def: Accessory; instance: AccessoryInstance }[] = [];
+  const list: AccessoryEntry[] = [];
   const loading = new Set<string>();
   let counter = 0;
   const listeners: (() => void)[] = [];
@@ -208,43 +282,29 @@ export function initAccessories(o: {
   };
 
   let costCache: { self: THREE.Object3D; at: number; scene: TableScene } | null = null;
-  /** The table as placement sees it, leaving out `self`. (Asked many times in a row while an accessory weighs up arrangements: gathered once.) */
+  /** The table as placement sees it, leaving out `self`. (Asked several times in a row while an accessory looks for a free spot: gathered once.) */
   const sceneFor = (self: THREE.Object3D) => {
     const now = performance.now();
     if (!costCache || costCache.self !== self || now - costCache.at > 100) costCache = { self, at: now, scene: tableScene(self) };
     return costCache.scene;
   };
   const ctx: AccessoryContext = {
-    loadGlb: (file) => o.loadGlb(file).then(uniqueNodeNames), glossEnv: o.glossEnv, maxAnisotropy: o.maxAnisotropy,
-    cost(box, self, also) {
-      if (!stage) return 0;
-      const sc = sceneFor(self);
-      return spotCost(box, also?.length ? { ...sc, solids: [...sc.solids, ...also] } : sc);
-    },
+    loadGlb: (file) => o.loadGlb(file).then(uniqueNodeNames), parseGlb: (bytes) => o.parseGlb(bytes).then(uniqueNodeNames), glossEnv: o.glossEnv, maxAnisotropy: o.maxAnisotropy,
     blocked(box, self, also) {
       if (!stage) return false;
       const sc = sceneFor(self), b = box.clone().expandByScalar(-0.001);
       if (b.min.x < sc.table.min.x + EDGE || b.max.x > sc.table.max.x - EDGE || b.min.z < sc.table.min.z + EDGE || b.max.z > sc.table.max.z - EDGE) return true;
       return [...sc.solids, ...(also ?? [])].some((s) => s.max.y > b.min.y && s.min.y < b.max.y && s.intersectsBox(b));
     },
-    view(box, self, also, quick) {
-      if (!stage) return { out: 0, hidden: 0, off: 0, dist: 0 };
-      const sc = sceneFor(self), c = box.getCenter(new THREE.Vector3());
-      const p = c.clone().project(sc.eye), mid = VIEW.getCenter(new THREE.Vector2());
-      return {
-        out: outOfView(sc.eye, box),
-        hidden: quick ? 0 : hiddenShare(sc.eye, box, also?.length ? [...sc.solids, ...also] : sc.solids),
-        off: Math.hypot(p.x - mid.x, p.y - mid.y), dist: c.distanceTo(sc.eye.position),
-      };
-    },
-    table: () => tableBox(),
     hold: (item) => hold(item),
     letGo: (root) => { if (hand && hand.root === root) endHold(); },
     choose: (c) => { if (c && !hand) chooser.show(c); else chooser.hide(); },
+    remove: (root) => { const a = list.find((x) => x.instance.root === root); if (a) api.remove(a.key); },
+    notice: (text, ms = 3500) => showHint(text, ms),
   };
 
   // ---- Spawning and removing ----------------------------------------------------------------------------------
-  function disposeOne(i: number) {
+  function disposeOne(i: number, forget: boolean) {
     const [a] = list.splice(i, 1);
     if (hand?.root === a.instance.root) endHold();
     if (chooser.current?.owner === a.instance.root) chooser.hide();
@@ -252,40 +312,53 @@ export function initAccessories(o: {
     if (hovered && list.every((x) => x !== hovered)) setHover(null);
     if (press?.inst === a.instance) { press = null; dragging = false; }
     a.instance.root.removeFromParent();
+    if (forget) { try { a.instance.removed?.(); } catch (e) { console.error(`Accessory ${a.key}: removed() failed:`, e); } }
     a.instance.dispose();
   }
 
-  async function spawn(id: string, opts: { hand?: boolean } = {}): Promise<boolean> {
-    const def = ACCESSORIES.find((a) => a.id === id);
-    if (!def || !stage || api.has(id)) return false;
+  async function spawn(id: string | Accessory, opts: SpawnOpts = {}): Promise<boolean> {
+    const def = typeof id === 'string' ? ACCESSORIES.find((a) => a.id === defIdOf(id)) : id;
+    if (!def || !stage) return false;
+    // A copy brought back keeps its key; a new one of a `multi` accessory gets its own.
+    const key = opts.restore ?? (def.multi ? `${def.id}#${newCopyId()}` : def.id);
+    if (loading.has(key) || list.some((a) => a.key === key)) return false;
+    const info: SpawnInfo = { key, restore: !!opts.restore };
     const gen = generation;
-    loading.add(id);
+    loading.add(key);
     changed();
     let instance: AccessoryInstance;
     try {
-      instance = await def.spawn(ctx);
+      instance = await def.spawn(ctx, info);
     } catch (e) {
-      console.error(`Could not load accessory ${id}:`, e);
-      loading.delete(id);
+      console.error(`Could not load accessory ${key}:`, e);
+      loading.delete(key);
       changed();
       return false;
     }
-    loading.delete(id);
-    if (gen !== generation || !stage) { instance.dispose(); changed(); return false; }   // the machine changed meanwhile
+    loading.delete(key);
+    if (gen !== generation || !stage) {   // the machine changed meanwhile: a new copy never got to the table (forget it)
+      if (!info.restore) { try { instance.removed?.(); } catch { /* best effort */ } }
+      instance.dispose(); changed(); return false;
+    }
     // A free spot in the home view: where it goes (console hook), or where the hand starts (the menu).
-    const at = findSpot(def, tableScene());
+    const at = opts.at ?? findSpot(def, tableScene());
     instance.root.position.set(at.x, TABLE_TOP + 0.0003, at.z);
     const body = opts.hand ? instance.body : undefined;
     if (!body) instance.face?.(at.yaw);
     scene.add(instance.root);
+    if (body && opts.pose) {   // (taken out of something: it starts exactly where that left it, and the hand lifts it from there)
+      body.obj.position.copy(opts.pose.pos).sub(instance.root.position);
+      body.obj.quaternion.copy(opts.pose.quat);
+    }
     instance.root.updateMatrixWorld(true);
-    list.push({ def, instance });
+    list.push({ key, def, instance });
     changed();
     if (body) {
       hold({
         ...body, label: def.name, start: { x: at.x, z: at.z, yaw: at.yaw },
+        get into() { return body.into?.(); },   // (looked at each time: a case opened while the disk is held takes it too)
         place: () => {},
-        cancel: () => api.remove(id),
+        cancel: () => { if (!instance.packAway?.()) api.remove(key); },   // (a disk from a box goes back into it)
       });
     }
     return true;
@@ -298,16 +371,21 @@ export function initAccessories(o: {
     valid: boolean; box: THREE.Box3; obstacles: THREE.Box3[]; tb: THREE.Box3;
     press: number | null; settling: boolean; wheel: number;
     own: Owned;
+    /** Aimed at one of `item.into` (a click puts it in there, not on the table). */
+    inside: IntoTarget | null;
   };
   let hand: Hand | null = null;
   const handTl = new Timeline();
   let shadow: THREE.Mesh | null = null;
 
   /** Where the held thing is going (root frame): over the target spot, lifted unless `down`. */
-  const handPose = (h: Hand, down = false) => ({
-    pos: new THREE.Vector3(h.x - h.root.position.x, h.item.rest + (down ? 0 : LIFT), h.z - h.root.position.z),
-    quat: h.item.quat(h.yaw),
-  });
+  const handPose = (h: Hand, down = false) => {
+    const over = h.inside?.hover?.();   // (aimed at a drive: in front of its mouth)
+    return {
+      pos: over ? over.sub(h.root.position) : new THREE.Vector3(h.x - h.root.position.x, h.item.rest + (down ? 0 : LIFT), h.z - h.root.position.z),
+      quat: h.inside?.quat?.() ?? h.item.quat(h.yaw),   // (a floppy drive: square to its slot, shutter first)
+    };
+  };
 
   /** Can it be put down at its target? Measured with it lying there (not lifted). Updates tint, hint and shadow size. */
   function evaluate(h: Hand) {
@@ -323,8 +401,9 @@ export function initAccessories(o: {
     const b = h.box.clone().expandByScalar(-0.001), tb = h.tb;
     h.valid = b.min.x >= tb.min.x + EDGE && b.max.x <= tb.max.x - EDGE && b.min.z >= tb.min.z + EDGE && b.max.z <= tb.max.z - EDGE
       && !h.obstacles.some((s) => s.max.y > b.min.y && s.min.y < b.max.y && s.intersectsBox(b));
-    h.own.tint(h.valid ? OK_TINT : BAD_TINT);
-    if (!h.settling) showHint(h.valid ? HOLD_HINT() : BAD_HINT());
+    const inside = h.inside;
+    h.own.tint(inside ? (inside.fits === false ? BAD_TINT : OK_TINT) : h.valid ? OK_TINT : BAD_TINT);
+    if (!h.settling) showHint(inside ? inside.hint : h.valid ? HOLD_HINT() : BAD_HINT());
     counter++;
   }
 
@@ -340,6 +419,7 @@ export function initAccessories(o: {
       item, root, inst, x: item.start.x, z: item.start.z, yaw: item.start.yaw,
       valid: false, box: new THREE.Box3(), obstacles: solids(item.obj), tb: tableBox(),
       press: null, settling: false, wheel: 0, own: ownMaterials(item.obj),   // (tinted on its own while held)
+      inside: null,
     };
     shadow ??= contactShadow();
     scene.add(shadow);
@@ -358,6 +438,14 @@ export function initAccessories(o: {
     follow(0);
   }
 
+  /** Aims the held thing at `t` (or at nothing): the old target hears it is left, the new one that it is aimed at. */
+  function aimAt(h: Hand, t: IntoTarget | null) {
+    if (h.inside === t) return;
+    h.inside?.aim?.(false);
+    h.inside = t;
+    t?.aim?.(true);
+  }
+
   /** End the hold (no callbacks): its own materials back, the shadow away. */
   function endHold(): Hand | null {
     const h = hand;
@@ -371,6 +459,7 @@ export function initAccessories(o: {
       h.item.obj.quaternion.copy(to.quat);
       h.item.obj.updateMatrixWorld(true);
     }
+    aimAt(h, null);
     shadow?.removeFromParent();
     showHint(undefined);
     setCursor('');
@@ -383,6 +472,7 @@ export function initAccessories(o: {
   function drop(): boolean {
     const h = hand;
     if (!h || h.settling) return false;
+    if (h.inside) { if (h.inside.fits === false) { showHint(h.inside.hint, 2500); return false; } putIn(); return true; }
     if (!h.valid) { showHint(BAD_HINT()); return false; }
     h.settling = true;
     h.own.tint(null);
@@ -392,6 +482,18 @@ export function initAccessories(o: {
       ease: easeOut, yEase: easeIn,
       end: () => { if (hand === h) { endHold(); h.item.place(); changed(); } },
     });
+    return true;
+  }
+
+  /** Put what is held into its `into` (the hold ends; the accessory animates it in). */
+  function putIn(): boolean {
+    const h = hand;
+    const t = h && !h.settling ? (h.inside ?? intoList(h.item).find((x) => x.fits !== false)) : undefined;
+    if (!h || !t || t.fits === false) return false;
+    const put = t.put;
+    endHold();
+    put();
+    changed();
     return true;
   }
 
@@ -424,6 +526,21 @@ export function initAccessories(o: {
     const r = canvas.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
+    // Over where it can go back into (the disk packet, a drive): hover above it, and a click puts it in.
+    let into: IntoTarget | null = null, near = Infinity;
+    for (const t of intoList(h.item)) {
+      const hit = raycaster.intersectObject(t.obj, true).find((x) => shown(x.object));
+      if (hit && hit.distance < near) { near = hit.distance; into = t; }
+    }
+    if (into) {
+      const w = into.obj.getWorldPosition(new THREE.Vector3());
+      h.x = w.x;
+      h.z = w.z;
+      aimAt(h, into);
+      evaluate(h);
+      return;
+    }
+    aimAt(h, null);
     const p = new THREE.Vector3();
     if (!raycaster.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), -TABLE_TOP), p)) return;
     h.x = p.x;
@@ -489,11 +606,28 @@ export function initAccessories(o: {
     if (c) { canvas.style.cursor = c; myCursor = c; }
     else if (myCursor) { if (canvas.style.cursor === myCursor) canvas.style.cursor = ''; myCursor = ''; }
   };
+  // Every object works the same: a click on the object itself picks the whole of it up (move, turn with the wheel or
+  // Q / E, click to put it down), and what the object does (open the lid) is in the right-click menu. A part that only
+  // does something and moves nothing of its own (a disk or a manual to take out: a click, no drag) does it on a plain
+  // click; dragging it still moves the whole object. A finger has no right button, so a tap runs a part's own click.
+  // Only package objects: disks and other media items have their own pick-up (a click on them: pickUp, with the
+  // drives and the box to put them back in), so their clicks stay as they are.
+  const isPkg = (inst: AccessoryInstance) => !!list.find((a) => a.instance === inst)?.def.id.startsWith('pkg:');
+  const grabOf = (inst: AccessoryInstance, t: AccessoryTarget) => (isPkg(inst) ? (t.click && !t.drag ? undefined : t.drag ?? inst.body?.obj) : t.click ? undefined : t.drag);
+  /** What dragging moves: the target's own, for a package object the whole of it. */
+  const dragOf = (inst: AccessoryInstance, t: AccessoryTarget) => (isPkg(inst) ? t.drag ?? inst.body?.obj : t.drag);
+  /** The menu entry for a part's click, from its hint ("Click to open the box · drag to move" -> "Open the box"). */
+  const actionLabel = (t: AccessoryTarget) => {
+    const x = (t.hint ?? '').split(' · ')[0].replace(/^click for /i, 'show ').replace(/^click to /i, '').trim();
+    return x ? x[0].toUpperCase() + x.slice(1) : 'Use';
+  };
+  const hoverHint = (inst: AccessoryInstance, t: AccessoryTarget) =>
+    t.tap ? t.hint : grabOf(inst, t) ? (t.click ? `Click to pick up · Right-click to ${actionLabel(t).toLowerCase()}` : t.hint ?? 'Click to pick up') : t.hint;
   function setHover(h: Hit | null) {
     hovered = h ? list.find((a) => a.instance === h.inst) ?? null : null;
     setHighlight(h?.target.highlight ?? null);
-    setCursor(h ? (h.target.click ? 'pointer' : h.target.drag ? 'grab' : '') : '');
-    showHint(h?.target.hint);
+    setCursor(h ? (grabOf(h.inst, h.target) ? 'grab' : h.target.click ? 'pointer' : '') : '');
+    showHint(h ? hoverHint(h.inst, h.target) : undefined);
   }
 
   let press: { x: number; y: number; t: number; inst: AccessoryInstance; target: AccessoryTarget; point: THREE.Vector3; moved: boolean; touch: boolean } | null = null;
@@ -552,7 +686,7 @@ export function initAccessories(o: {
     if (e.button !== 0 || locked()) return;
     const h = pick(e);
     if (!h || (!h.target.click && !h.target.drag)) return;
-    e.stopImmediatePropagation();   // keep OrbitControls (and the placard, the arm...) out of it
+    e.stopImmediatePropagation();   // keep OrbitControls (and the arm...) out of it
     e.preventDefault();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     press = { x: e.clientX, y: e.clientY, t: performance.now(), inst: h.inst, target: h.target, point: h.point, moved: false, touch: e.pointerType === 'touch' };
@@ -574,7 +708,7 @@ export function initAccessories(o: {
     }
     if (!press.moved && Math.hypot(e.clientX - press.x, e.clientY - press.y) <= CLICK_MAX_MOVE) return;
     press.moved = true;
-    const obj = press.target.drag;
+    const obj = dragOf(press.inst, press.target);
     if (!obj || press.inst.busy) return;
     if (!dragging) {
       dragging = true;
@@ -612,9 +746,24 @@ export function initAccessories(o: {
     drag = null;
     const wasDrag = dragging;
     dragging = false;
-    if (!wasDrag && !p.moved && e.type === 'pointerup' && performance.now() - p.t <= CLICK_MAX_MS && p.target.click) {
+    const grab = grabOf(p.inst, p.target);
+    const quick = !wasDrag && !p.moved && e.type === 'pointerup' && performance.now() - p.t <= CLICK_MAX_MS;
+    if (quick && p.target.click && (p.touch || !grab || p.target.tap)) {
       p.target.click();
       counter++;
+    } else if (quick && grab && !p.inst.busy) {
+      // A click picks it up (put it down with a click, Esc gives it back).
+      const obj = grab, pos0 = obj.position.clone(), q0 = obj.quaternion.clone();
+      const w = obj.getWorldPosition(new THREE.Vector3());
+      setHighlight(null);
+      hold({
+        obj, label: 'it', rest: pos0.y,
+        quat: (yaw) => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw).multiply(q0),
+        start: { x: w.x, z: w.z, yaw: 0 },
+        place: () => {},
+        cancel: () => { obj.position.copy(pos0); obj.quaternion.copy(q0); obj.updateMatrixWorld(true); counter++; },
+      });
+      return;
     }
     last = e.type === 'pointerup' ? { e, touch: p.touch } : null;
     // What is under the pointer now (the next step's hint; on touch, shown for a moment).
@@ -640,7 +789,54 @@ export function initAccessories(o: {
       wheelAt = now;
     }
   }, { capture: true, passive: false, signal });
-  canvas.addEventListener('contextmenu', (e) => { if (hand) e.preventDefault(); }, { signal });
+  // Right-click an object on the table: a small menu (Remove now; room for more entries).
+  let ctxMenu: HTMLElement | null = null;
+  const closeCtx = () => { ctxMenu?.remove(); ctxMenu = null; };
+  canvas.addEventListener('contextmenu', (e) => {
+    if (hand) { e.preventDefault(); return; }
+    closeCtx();
+    if (locked() || !stage || !list.length) return;
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    const roots = list.map((a) => a.instance.root);
+    const hit = raycaster.intersectObjects(roots, true).find((h) => shown(h.object));
+    if (!hit) return;
+    const block = raycaster.intersectObjects(stage.parts(), true).find((h) => shown(h.object));
+    if (block && block.distance < hit.distance) return;
+    let root: THREE.Object3D | null = hit.object;
+    while (root && !roots.includes(root)) root = root.parent;
+    const entry = list.find((a) => a.instance.root === root);
+    if (!entry) return;
+    e.preventDefault();
+    const m = document.createElement('div');
+    m.setAttribute('role', 'menu');
+    m.className = 'ctx-pop';
+    m.style.cssText = `position:fixed;z-index:50;left:${Math.min(e.clientX, innerWidth - 170)}px;top:${Math.min(e.clientY, innerHeight - 60)}px;min-width:150px;padding:5px;font:13px -apple-system,system-ui,sans-serif;color:var(--ctx-fg, #1d1d1f)`;
+    m.style.setProperty('--ctx-fg', document.documentElement.dataset.theme === 'dark' ? '#f5f5f7' : '#1d1d1f');
+    const item = (label: string, fn: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'menuitem');
+      b.textContent = label;
+      b.className = 'ms-item';
+      b.style.cssText = 'color:inherit;font:inherit;cursor:pointer;border:0;background:none';
+      b.onclick = () => { closeCtx(); fn(); };
+      m.appendChild(b);
+    };
+    // What this part does (a lid opens, a disk comes out), then the object's own actions, then putting it away.
+    const hitTarget = entry.instance.target(hit.object);
+    const first = entry.instance.removeLabel?.() ?? `Remove ${entry.def.name}`;
+    const seen = new Set<string>([first.toLowerCase()]);
+    const add = (label: string, fn: () => void) => { if (seen.has(label.toLowerCase())) return; seen.add(label.toLowerCase()); item(label, fn); };
+    if (hitTarget?.click && isPkg(entry.instance)) { const c = hitTarget.click; add(actionLabel(hitTarget), () => { if (!entry.instance.busy) { c(); counter++; } }); }
+    for (const a of entry.instance.actions()) add(a.label, a.run);
+    item(first, () => { if (!entry.instance.packAway?.()) api.remove(entry.key); });
+    document.body.appendChild(m);
+    ctxMenu = m;
+  }, { signal });
+  window.addEventListener('pointerdown', (e) => { if (ctxMenu && !(e.target instanceof Node && ctxMenu.contains(e.target))) closeCtx(); }, { capture: true, signal });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeCtx(); }, { signal });
   window.addEventListener('keydown', (e) => {
     if (!hand && !chooser.current) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -673,18 +869,22 @@ export function initAccessories(o: {
       api.clear();
       stage = null;
     },
-    spawn,
+    spawn: (id, o) => spawn(id, o),
+    spawnDef: (def, o) => spawn(def, o),
+    notice: (text, ms = 3500) => showHint(text, ms),
     remove(id) {
-      const i = list.findIndex((a) => a.def.id === id);
-      if (i >= 0) { disposeOne(i); changed(); }
+      // (Collected first: taking an object away can take its disks off the table too, changing the list.)
+      const gone = list.filter((a) => a.key === id || a.def.id === id);
+      for (const a of gone) { const i = list.indexOf(a); if (i >= 0) disposeOne(i, true); }
+      if (gone.length) changed();
     },
     clear() {
       if (!list.length) return;
       setHover(null);
-      while (list.length) disposeOne(list.length - 1);
+      while (list.length) disposeOne(list.length - 1, false);
       changed();
     },
-    has(id) { return loading.has(id) || list.some((a) => a.def.id === id); },
+    has(id) { return [...loading].some((k) => k === id || defIdOf(k) === id) || list.some((a) => a.key === id || a.def.id === id); },
     get ready() { return !!stage; },
     get list() { return list.slice(); },
     update(dt) {
@@ -708,12 +908,13 @@ export function initAccessories(o: {
       if (!hand) return null;
       const h = hand;
       return {
-        accessory: list.find((a) => a.instance === h.inst)?.def.id ?? '', name: h.item.obj.name,
+        accessory: list.find((a) => a.instance === h.inst)?.key ?? '', name: h.item.obj.name,
         x: h.x, z: h.z, yaw: h.yaw, valid: h.valid, settling: h.settling,
       };
     },
     dropAt(x, z) {
       if (!hand || hand.settling) return false;
+      aimAt(hand, null);
       hand.x = x;
       hand.z = z;
       evaluate(hand);
@@ -724,6 +925,7 @@ export function initAccessories(o: {
     },
     turnHand: turn,
     cancelHand() { if (hand) cancelHold(); },
+    putBack: () => putIn(),
   };
   return api;
 }
@@ -736,13 +938,22 @@ export function initAccessories(o: {
  * The hand: `spawn(id, { hand: true })` puts it in the hand as the menu does (`spawn(id)` places it automatically);
  * `pick(name)` takes a part out (the box must be open; a disk: the packet must be out and open) straight into the
  * hand; `hand()` says what is held and whether it can go where it is aimed; `drop(x, z)` puts it down at world x, z
- * (false, still held, if it cannot go there); `turn(n)` turns it by n x 15 degrees; `cancel()` gives it back (Esc).
+ * (false, still held, if it cannot go there); `turn(n)` turns it by n x 15 degrees; `cancel()` gives it back (Esc);
+ * `putBack()` puts it into where it can go back (a disk into its packet).
  */
 export function accessoryHooks(a: Accessories) {
-  const find = (id?: string) => (id ? a.list.find((x) => x.def.id === id) : a.list[0])?.instance;
+  const find = (id?: string) => (id ? a.list.find((x) => x.key === id) ?? a.list.find((x) => x.def.id === id) : a.list[0])?.instance;
   return {
     ids: () => ACCESSORIES.map((x) => x.id),
-    list: () => a.list.map((x) => x.def.id),
+    /** Developer hook until the import UI exists: register a .cpkg (Blob/File) as an accessory and put it on the table. */
+    addPackage: async (blob: Blob, o: { script?: boolean } = {}) => {
+      const pkg = await openPackage(blob);
+      await ensureTemplates(pkg);
+      const def = packageAccessory(pkg, { scriptAllowed: o.script !== false });
+      registerAccessory(def);
+      return { id: def.id, spawned: await a.spawn(def.id) };
+    },
+    list: () => a.list.map((x) => x.key),
     spawn: (id = ACCESSORIES[0].id, o?: { hand?: boolean }) => a.spawn(id, o),
     remove: (id = ACCESSORIES[0].id) => a.remove(id),
     clear: () => a.clear(),
@@ -762,7 +973,7 @@ export function accessoryHooks(a: Accessories) {
     drop: (x: number, z: number) => a.dropAt(x, z),
     turn: (steps = 1) => a.turnHand(steps),
     cancel: () => a.cancelHand(),
-    unboxAll: (id?: string) => { const i = find(id); if (!i?.unboxAll) return false; i.finish(); return i.unboxAll(); },
+    putBack: () => a.putBack(),
     packAway: (id?: string) => { find(id)?.reset(); },
     finish: () => { for (const x of a.list) x.instance.finish(); },
     state: (id?: string) => find(id)?.state() ?? null,

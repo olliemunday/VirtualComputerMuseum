@@ -26,9 +26,15 @@ export type PowerOptions = {
    * and to `offDegrees` when it is off. Clicking it while the machine runs flicks it off and stops the
    * machine hard (no shutdown). `pivot` is the hinge's offset from the switch's centre, in metres.
    */
-  toggle?: { axis: [number, number, number]; onDegrees: number; offDegrees: number; pivot?: [number, number, number] };
+  toggle?: { axis: [number, number, number]; onDegrees: number; offDegrees: number; pivot?: [number, number, number]; /** The hinge is the part's own origin (a node modelled with its origin on the pivot), not its centre. */ atOrigin?: boolean };
   /** A push button that also switches the machine off: pressed while it runs, it stops it hard (no shutdown), as a toggle does. */
   latch?: boolean;
+  /** A push-push button (the Apple II monitor's): it stays sunk while the machine is on and pops back up when it goes off. */
+  stayDown?: boolean;
+  /** The hint's second line while the button is out of sight (default "The power button is on the back"). */
+  hiddenHint?: string;
+  /** No "Press to turn on" label (a TV's button, beside the machine's own, which has the hint). */
+  noHint?: boolean;
 };
 
 export type Power = { readonly on: boolean; press(): void; off(): void; /** Remove the hint and every listener. */ dispose(): void };
@@ -53,10 +59,11 @@ export function initPower(model: THREE.Object3D, partNames: string[], camera: TH
   const rest = parts.map((p) => p.position.clone());
   const restQuat = parts.map((p) => p.quaternion.clone());
   const rocker = options.rocker;
+  const holds = !!rocker || !!options.stayDown;   // stays down (or tipped) while the machine is on
   const rockQuat = rocker ? new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...rocker.axis).normalize(), THREE.MathUtils.degToRad(rocker.degrees)) : null;
   const tg = options.toggle;
   const tgAxis = tg ? new THREE.Vector3(...tg.axis).normalize() : null;
-  const tgPivot = tg ? centreWorld.clone().add(new THREE.Vector3(...(tg.pivot ?? [0, 0, 0]))) : null;
+  const tgPivot = tg ? (tg.atOrigin ? parts[0].getWorldPosition(new THREE.Vector3()) : centreWorld.clone().add(new THREE.Vector3(...(tg.pivot ?? [0, 0, 0])))) : null;
   let angle = tg ? tg.offDegrees : 0;   // where the toggle switch is now, in degrees
   let anim = 0;
   /** Put a toggle switch at `deg`, turned about its hinge from its modelled pose. */
@@ -135,7 +142,7 @@ export function initPower(model: THREE.Object3D, partNames: string[], camera: TH
 
   let on = false;
   // "Press to turn on", pointing at the button wherever it is on screen (while the Mac is off).
-  let hint: PowerHint | null = initPowerHint(model, parts, camera, canvas, options.facing);
+  let hint: PowerHint | null = options.noHint ? null : initPowerHint(model, parts, camera, canvas, options.facing, options.hiddenHint ? { on: 'Press to turn on', hidden: options.hiddenHint } : undefined);
 
   function press() {
     if (on) return;
@@ -143,7 +150,7 @@ export function initPower(model: THREE.Object3D, partNames: string[], camera: TH
     hint?.dispose();
     hint = null;
     if (tg) flickTo(tg.onDegrees);
-    else if (rocker) sink(true);   // a rocker stays tipped while the machine is on
+    else if (holds) sink(true);   // a rocker stays tipped, a push-push button down, while the machine is on
     onPress();
   }
 
@@ -152,8 +159,8 @@ export function initPower(model: THREE.Object3D, partNames: string[], camera: TH
     if (!on) return;
     on = false;
     if (tg) flickTo(tg.offDegrees);
-    else if (rocker) sink(false);
-    hint = initPowerHint(model, parts, camera, canvas, options.facing);
+    else if (holds) sink(false);
+    hint = options.noHint ? null : initPowerHint(model, parts, camera, canvas, options.facing, options.hiddenHint ? { on: 'Press to turn on', hidden: options.hiddenHint } : undefined);
   }
 
   const listeners = new AbortController();
@@ -171,7 +178,7 @@ export function initPower(model: THREE.Object3D, partNames: string[], camera: TH
     const click = e.type === 'pointerup' && Math.hypot(e.clientX - d.x, e.clientY - d.y) <= CLICK_MAX_MOVE && overButton(e);
     if (click && (tg || options.latch) && on) { off(); onSwitchOff?.(); return; }   // flicked down / pressed again: stop the machine hard
     if (click) press();
-    if (rocker && on && !tg) sink(true);
+    if (holds && on && !tg) sink(true);
   };
   window.addEventListener('pointerup', up, { signal });
   window.addEventListener('pointercancel', up, { signal });

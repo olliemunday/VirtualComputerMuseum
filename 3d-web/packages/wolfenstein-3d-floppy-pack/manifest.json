@@ -1,0 +1,73 @@
+{
+ "format": "computeum-package",
+ "version": 1,
+ "api": 1,
+ "id": "wolfenstein-3d-floppy-pack",
+ "name": "Wolfenstein 3D",
+ "year": 1992,
+ "author": "Virtual Computer Museum",
+ "description": "Wolfenstein 3D (shareware) on 2 floppy disks. Click the stack to take the top disk. The disks download in the desktop app when first used.",
+ "model": "model/wolfenstein-3d-floppy-pack.glb",
+ "nodes": {
+  "d1": "Pack_Disk_1",
+  "d2": "Pack_Disk_2",
+  "d3": "Pack_Disk_3",
+  "d4": "Pack_Disk_4",
+  "d5": "Pack_Disk_5",
+  "d6": "Pack_Disk_6",
+  "d7": "Pack_Disk_7",
+  "d8": "Pack_Disk_8",
+  "d9": "Pack_Disk_9",
+  "d10": "Pack_Disk_10",
+  "d11": "Pack_Disk_11",
+  "d12": "Pack_Disk_12",
+  "d13": "Pack_Disk_13",
+  "d14": "Pack_Disk_14",
+  "d15": "Pack_Disk_15",
+  "d16": "Pack_Disk_16",
+  "d17": "Pack_Disk_17",
+  "d18": "Pack_Disk_18",
+  "d19": "Pack_Disk_19",
+  "d20": "Pack_Disk_20",
+  "d21": "Pack_Disk_21",
+  "d22": "Pack_Disk_22",
+  "l1": "Pack_Disk_1_Label",
+  "l2": "Pack_Disk_2_Label"
+ },
+ "media": [
+  {
+   "id": "d1",
+   "kind": "floppy-3.5",
+   "label": "Disk 1",
+   "url": "https://archive.org/download/001107-Wolfenstein3d/001107_wolfenstein_3d.7z",
+   "size": 1148571,
+   "hash": "sha1:9c0ae0d52cdcdc7225d7a1ca73da39ba68782232",
+   "member": "001107_wolfenstein_3d/disk1.img",
+   "unpackedSize": 737280,
+   "name": "disk1.img",
+   "node": "d2"
+  },
+  {
+   "id": "d2",
+   "kind": "floppy-3.5",
+   "label": "Disk 2",
+   "url": "https://archive.org/download/001107-Wolfenstein3d/001107_wolfenstein_3d.7z",
+   "size": 1148571,
+   "hash": "sha1:9c0ae0d52cdcdc7225d7a1ca73da39ba68782232",
+   "member": "001107_wolfenstein_3d/disk2.img",
+   "unpackedSize": 737280,
+   "name": "disk2.img",
+   "node": "d1"
+  }
+ ],
+ "script": "script/main.js",
+ "footprint": {
+  "w": 0.092,
+  "d": 0.096,
+  "h": 0.0082
+ },
+ "clearance": {
+  "w": 0.2,
+  "d": 0.2
+ }
+}

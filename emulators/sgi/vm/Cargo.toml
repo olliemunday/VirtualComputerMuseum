@@ -1,0 +1,28 @@
+# SGI Indigo2 (IRIS emulator) for WebAssembly: the iris crate (external-sources/iris, with
+# iris-wasm.patch applied) behind a small C ABI. Its own workspace so the iris tree's
+# workspace is untouched. See README.md.
+[package]
+name = "sgi-web"
+version = "0.1.0"
+edition = "2021"
+license = "BSD-3-Clause"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+# Interpreter-only MIPS core: no jitv2 / rex-jit (Cranelift is native-only), no wgpu, no
+# hostgl, and NOT embedded-proms: the PROM is supplied by the user at run time.
+# The same crate instance iris uses for KeyCode (aliased there as `winit`).
+winit-wasm-shim = { path = "../../../external-sources/iris/third_party/winit-wasm-shim" }
+iris = { path = "../../../external-sources/iris", default-features = false }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+debug = false

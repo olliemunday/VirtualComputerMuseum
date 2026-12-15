@@ -1,0 +1,20 @@
+Sega Saturn (US Model 1, MK-80000) credits
+
+Model: original work for the Virtual Computer Museum, built procedurally in Blender (scripts/build.py, scripts/bake.py).
+No third-party mesh is used. Logo art comes from the SVGs in reference/ (SEGA_logo.svg, Sega_Saturn_logo.svg,
+Sega_Saturn_logo_with_text.svg; supplied by the project owner, source/licence not recorded here). Label layout is redrawn.
+Fonts used for other lettering (macOS system fonts, rasterised into textures): Copperplate, Arial.
+
+References
+
+Photos (Wikimedia Commons):
+- Evan-Amos: Sega-Saturn JP/US/NA console, teardown, laser and power supply sets. Public domain.
+- Sintegrity: "SEGA Saturn Japonês" and "americano" detail photos. CC BY-SA 4.0.
+- Per-file licence, author and URL: reference/commons-manifest.json
+- eBay listing 198807584067 seller: 13 photos of a US MK-80000 (reference/photos/us-model1-ebay-*). Reference only, not redistributed.
+
+Patents (USD362870S used for proportions; PDF in reference/drawings): USD362870S, USD362869S, Sega Enterprises Ltd, inventor Akitoshi Oikawa (US patent documents).
+
+Text sources: RetroTech Collection wiki (Sega PAL service manual summary), iFixit Saturn guides (USF Tampa team, Jan Ulloa and others),
+Racketboy forum, Dimensions.com, SEGADriven, Wikipedia.
+Sega and Saturn are trademarks of Sega. Reference use only.

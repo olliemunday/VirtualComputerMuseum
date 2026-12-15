@@ -16,7 +16,7 @@ html[data-theme=dark] .lp-lede, html[data-theme=dark] .lp h2, html[data-theme=da
 html[data-theme=dark] .lp-grid { --glow: 94,176,255; background: rgba(44,44,48,.78); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08), 0 1px 2px rgba(0,0,0,.3), 0 4px 16px rgba(0,0,0,.25); }
 html[data-theme=dark] .lp-card + .lp-card::before { border-top-color: rgba(255,255,255,.1); }
 html[data-theme=dark] .lp-card:focus-visible { box-shadow: inset 0 0 0 2px #0a84ff; }
-html[data-theme=dark] .ms-cur, html[data-theme=dark] .ms-tile .ico { color: #d8d8de; background: linear-gradient(160deg, #46464b, #34343a); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08); }
+html[data-theme=dark] .ms-tile .ico { color: #d8d8de; background: linear-gradient(160deg, #46464b, #34343a); box-shadow: inset 0 0 0 .5px rgba(255,255,255,.08); }
 html[data-theme=dark] .ms-tile[aria-checked="true"] .ico { color: #fff; background: linear-gradient(160deg, #3b9bff, #0a64d8); }
 html[data-theme=dark] .lp-foot { color: #98989f; }
 html[data-theme=dark] .lp-word { --crt: 74,255,128; --crt-dim: 30,150,70; --crt-glow: rgba(74,255,128,.55); }
@@ -34,7 +34,7 @@ html[data-theme=dark] a.cr-lic:hover { background: rgba(10,132,255,.22); }
 
 /* machine switcher + environment picker */
 html[data-theme=dark] .ms, html[data-theme=dark] .env { color: #f5f5f7; }
-html[data-theme=dark] .ms-bar, html[data-theme=dark] .env .env-btn { background: rgba(44,44,48,.72); box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.4); }
+html[data-theme=dark] .ms-bg, html[data-theme=dark] .env .env-btn { background: rgba(44,44,48,.72); box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 6px 24px rgba(0,0,0,.4); }
 html[data-theme=dark] .env-btn:hover { background: rgba(66,66,72,.86); }
 html[data-theme=dark] .env[data-open] .env-btn { background: rgba(72,72,78,.92); }
 html[data-theme=dark] .ms-pop, html[data-theme=dark] .env-pop { background: rgba(44,44,48,.88); box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 32px rgba(0,0,0,.5); }

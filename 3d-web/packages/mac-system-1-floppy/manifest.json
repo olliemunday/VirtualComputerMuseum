@@ -1,0 +1,55 @@
+{
+ "format": "computeum-package",
+ "version": 1,
+ "api": 1,
+ "id": "mac-system-1-floppy",
+ "name": "Macintosh System 1.0",
+ "year": 1984,
+ "author": "Virtual Computer Museum",
+ "description": "The Macintosh System Disk (System 1.0, Finder 1.0) on a 400K floppy. Put it in the Macintosh 128K's drive to start it.",
+ "model": "model/floppy-pack.glb",
+ "nodes": {
+  "d1": "Pack_Disk_1",
+  "d2": "Pack_Disk_2",
+  "d3": "Pack_Disk_3",
+  "d4": "Pack_Disk_4",
+  "d5": "Pack_Disk_5",
+  "d6": "Pack_Disk_6",
+  "d7": "Pack_Disk_7",
+  "d8": "Pack_Disk_8",
+  "d9": "Pack_Disk_9",
+  "d10": "Pack_Disk_10",
+  "d11": "Pack_Disk_11",
+  "d12": "Pack_Disk_12",
+  "d13": "Pack_Disk_13",
+  "d14": "Pack_Disk_14",
+  "d15": "Pack_Disk_15",
+  "d16": "Pack_Disk_16",
+  "d17": "Pack_Disk_17",
+  "d18": "Pack_Disk_18",
+  "d19": "Pack_Disk_19",
+  "d20": "Pack_Disk_20",
+  "d21": "Pack_Disk_21",
+  "d22": "Pack_Disk_22",
+  "l1": "Pack_Disk_1_Label"
+ },
+ "media": [
+  {
+   "id": "d1",
+   "kind": "floppy-3.5",
+   "label": "System Disk",
+   "file": "media/System 1.0.dsk",
+   "node": "d1"
+  }
+ ],
+ "script": "script/main.js",
+ "footprint": {
+  "w": 0.092,
+  "d": 0.096,
+  "h": 0.004
+ },
+ "clearance": {
+  "w": 0.2,
+  "d": 0.2
+ }
+}

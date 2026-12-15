@@ -1,0 +1,13 @@
+Nintendo Entertainment System NES-001 (nintendo-nes.glb)
+Original 3D model built for the Virtual Computer Museum. Unofficial museum reproduction.
+
+Trademarks: Nintendo, Nintendo Entertainment System, NES and the NES logo are trademarks of Nintendo. No endorsement is implied. The door wordmark is adapted from NES_logo.svg (Wikimedia Commons, https://commons.wikimedia.org/wiki/File:NES_logo.svg, public domain; the trademark remains Nintendo's).
+
+Textures: baked from our own geometry and flat materials. The printed legends (POWER, RESET, port numerals, rear and side labels) are our own text set in Blender's built-in sans font; the wordmark comes from the SVG above. No photograph pixels are used in any texture.
+
+Reference only (measurement, shape and colour; not turned into textures):
+- Evan-Amos, NES console photos (front, front-left, front-right, back-left, back-right), Wikimedia Commons, public domain.
+- Science Museum Group collection records 2007-5024 and 2021-1610/1 (dimensions), CC BY 4.0.
+- US design patent D299,726 (cartridge door and bay layout).
+- iFixit NES cartridge cover and tray guides (hinge and bay layout; viewed only).
+- dimensions.com NES dimensions.

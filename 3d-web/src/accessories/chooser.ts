@@ -20,6 +20,7 @@ const CSS = `
   background: linear-gradient(160deg, #f6f7f9, #e3e5ea); box-shadow: inset 0 0 0 .5px rgba(0,0,0,.06); }
 .acc-chooser .sep { height: 1px; margin: 5px 4px; background: rgba(0,0,0,.1); }
 .acc-chooser .all { justify-content: center; font-weight: 600; color: #0a64d8; padding: 7px 6px; }
+.acc-chooser .act { justify-content: center; padding: 6px 6px; }
 html[data-theme=dark] .acc-chooser { color: #f5f5f7; background: rgba(40,40,44,.82); }
 html[data-theme=dark] .acc-chooser h3 { color: #98989f; }
 html[data-theme=dark] .acc-chooser button:hover, html[data-theme=dark] .acc-chooser button:focus-visible { background: rgba(255,255,255,.1); }
@@ -68,7 +69,7 @@ export function createChooser(onHover: (obj: THREE.Object3D | null) => void): Ch
 
   function show(c: AccessoryChooser) {
     hide();
-    if (!c.rows.length) return;
+    if (!c.rows.length && !c.all && !c.actions?.length) return;
     current = c;
     const h = document.createElement('h3');
     h.textContent = c.title;
@@ -87,15 +88,21 @@ export function createChooser(onHover: (obj: THREE.Object3D | null) => void): Ch
       b.addEventListener('click', () => { hide(); c.pick(r.id); });
       el.appendChild(b);
     }
-    const sep = document.createElement('div');
-    sep.className = 'sep';
-    const all = document.createElement('button');
-    all.type = 'button';
-    all.className = 'all';
-    all.setAttribute('role', 'menuitem');
-    all.textContent = c.all.label;
-    all.addEventListener('click', () => { hide(); c.all.run(); });
-    el.append(sep, all);
+    const button = (cls: string, label: string, run: () => void) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = cls;
+      b.setAttribute('role', 'menuitem');
+      b.textContent = label;
+      b.addEventListener('click', () => { hide(); run(); });
+      return b;
+    };
+    const sep = () => { const d = document.createElement('div'); d.className = 'sep'; return d; };
+    if (c.all) el.append(...(c.rows.length ? [sep()] : []), button('all', c.all.label, c.all.run));
+    if (c.actions?.length) {
+      if (c.rows.length || c.all) el.append(sep());
+      for (const a of c.actions) el.append(button('act', a.label, a.run));
+    }
     el.hidden = false;
     requestAnimationFrame(() => { if (current === c) el.setAttribute('data-show', ''); });
   }

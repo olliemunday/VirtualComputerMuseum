@@ -1,0 +1,12 @@
+Nintendo GameCube model: built here from scripts/build.py and scripts/bake.py (procedural, no third-party mesh).
+
+Reference photos (reference/photos/): "Nintendo-GameCube-Console-*" by Evan-Amos, Wikimedia Commons, public domain.
+Logos drawn into the textures (reference/*.svg, Wikimedia Commons, marked public domain there; both are Nintendo trademarks):
+  Nintendo_GameCube_Official_Logo.svg  (File:Nintendo GameCube Official Logo.svg)
+  Nintendo_logo.svg                    (File:Nintendo Blue logo.svg)
+Lettering: Arial (macOS system font).
+
+old/: the earlier Sketchfab model, "GameCube console" by Jeffrey fan 2000, CC BY 4.0 (see old/credits.txt). Not used by this build.
+Also in reference/photos/, used to lay out the disc bay: "GameCube replacement case from top", "GameCube replacement case
+  from bottom", "GameCube disc drive", "GameCube motherboard and disc drive bottom" by Ray Dehler (Flickr: raybdbomb),
+  Wikimedia Commons, CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/). Unmodified.

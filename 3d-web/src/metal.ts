@@ -22,6 +22,8 @@ export type MetalSpec = {
   color?: number;
   /** Reflect the live scene (a MirrorProbe) seen from the centre of the mesh with this name. */
   mirror?: string;
+  /** 'dark': a black studio with a few thin white strips (a mirror seen in a dark room), not the bright room. */
+  env?: 'dark';
 };
 
 export type MirrorProbe = {
@@ -39,7 +41,8 @@ const PROBE_SIZE = 256;   // px per cube face
  * keeps its reflections current (the caller calls update() when needed and dispose() with the model).
  */
 export function polishMetals(root: THREE.Object3D, specs: MetalSpec[], envMap: THREE.Texture,
-  live?: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; background: THREE.Color | THREE.Texture }): MirrorProbe | null {
+  live?: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; background: THREE.Color | THREE.Texture },
+  darkEnv?: THREE.Texture): MirrorProbe | null {
   const done = new Set<THREE.Material>();
   const mirrored: THREE.MeshStandardMaterial[] = [];
   root.traverse((o) => {
@@ -52,7 +55,7 @@ export function polishMetals(root: THREE.Object3D, specs: MetalSpec[], envMap: T
       mat.metalness = 1;
       mat.roughness = spec.roughness;
       if (spec.color !== undefined) mat.color.setHex(spec.color, THREE.LinearSRGBColorSpace);
-      mat.envMap = envMap;
+      mat.envMap = spec.env === 'dark' && darkEnv ? darkEnv : envMap;
       mat.envMapIntensity = spec.reflect;
       // A clear coat over metal only adds a second, softer reflection that washes the mirror out.
       if (mat instanceof THREE.MeshPhysicalMaterial) mat.clearcoat = 0;
@@ -74,6 +77,11 @@ function createMirrorProbe(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ro
   const target = new THREE.WebGLCubeRenderTarget(PROBE_SIZE, { type: THREE.HalfFloatType, generateMipmaps: false });
   const cubeCamera = new THREE.CubeCamera(0.005, 20, target);
   cubeCamera.layers.enable(REFLECTION_LAYER);
+  // The cube is filtered for rough reflections here, between frames. Left to three.js, the filtering
+  // runs in the middle of the next frame, inside the transmission pass, and disturbs what the see-through
+  // parts (dome, drive, bezel edge) draw that frame.
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  let filtered: THREE.WebGLRenderTarget | null = null;
   for (const m of materials) { m.envMap = target.texture; m.needsUpdate = true; }
 
   // The mirror parts must not see themselves (they would reflect the inside of the probe).
@@ -107,9 +115,11 @@ function createMirrorProbe(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ro
       renderer.shadowMap.needsUpdate = shadowUpdate;
       scene.background = bg;
       for (const o of hidden) o.visible = true;
-      target.texture.needsPMREMUpdate = true;   // three.js re-filters it for the materials' roughness
+      const first = !filtered;
+      filtered = pmrem.fromCubemap(target.texture, filtered);
+      if (first) for (const m of materials) { m.envMap = filtered.texture; m.needsUpdate = true; }
     },
-    dispose() { target.dispose(); },
+    dispose() { target.dispose(); filtered?.dispose(); pmrem.dispose(); },
   };
 }
 
@@ -118,7 +128,7 @@ function createMirrorProbe(renderer: THREE.WebGLRenderer, scene: THREE.Scene, ro
  * (mostly mid grey, which makes chrome look like matt silver): wood below, a dark horizon band,
  * light walls, and a few bright softbox strips for crisp highlights.
  */
-export function studioEnvironment(pmrem: THREE.PMREMGenerator): THREE.Texture {
+export function studioEnvironment(pmrem: THREE.PMREMGenerator, dark = false): THREE.Texture {
   const scene = new THREE.Scene();
   // The room: a sphere seen from inside. Below the horizon, warm wood (the table the machine
   // stands on); a dark band at the horizon, which gives chrome its crisp dark line; light grey walls
@@ -127,7 +137,8 @@ export function studioEnvironment(pmrem: THREE.PMREMGenerator): THREE.Texture {
   const pos = room.getAttribute('position');
   const colors = new Float32Array(pos.count * 3);
   const wood = new THREE.Color(0.27, 0.2, 0.14), band = new THREE.Color(0.04, 0.04, 0.045);
-  const wall = new THREE.Color(0.42, 0.42, 0.44), ceiling = new THREE.Color(0.75, 0.75, 0.78);
+  let wall = new THREE.Color(0.42, 0.42, 0.44), ceiling = new THREE.Color(0.75, 0.75, 0.78);
+  if (dark) { wood.multiplyScalar(0.5); wall = new THREE.Color(0.16, 0.16, 0.17); ceiling = new THREE.Color(0.38, 0.38, 0.4); }
   const c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
     const y = pos.getY(i) / 10;   // -1 (floor) .. 1 (ceiling)

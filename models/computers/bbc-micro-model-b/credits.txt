@@ -1,0 +1,33 @@
+BBC Micro Model B + Cumana flat dual drive: credits and licences
+Unofficial museum reproduction. BBC, the BBC owl mark, Acorn, BBC Microcomputer, Cumana and related names and logos are trademarks of their respective owners. No endorsement is implied.
+
+Method (decisions.md M4): textures are hand-painted or baked from our own geometry. Photographs were used only for measurement and colour sampling. No CC BY-SA, copyrighted or Science Museum photograph is projected into any texture. The owl, fascia text, key legends and Cumana label are re-traced as our own vectors.
+
+USED FOR MEASUREMENT / COLOUR (kept in reference/)
+- wc_A_BBC_microcomputer.jpg: Wikimedia Commons, Robert-brook, CC0.
+- wc_Acorn_BBC_Microcomputer.jpg, wc_BBC_Micro_Type_1.jpg, wc_BBC_Micro_Type_1_--_LEDs.jpg, wc_BBC_Micro_Type_1_--_Futaba_stabiliser_mount.jpg: Wikimedia Commons, Daniel Beardsmore, public domain.
+- wc_BBC_Micro.jpeg, wc_BBC_Micro_rear.jpeg, wc_BBC_Micro_Front_Restored.jpg, wc_BBC_Micro_Left_Modified.jpg, wc_BBC_Micro_left.jpeg, wc_BBC_Micro_keyboard.jpg, wc_BBC_Micro_function_keys.jpg: Wikimedia Commons, public domain per Commons metadata (check each file page; Front_Restored and left.jpeg to be verified).
+- wc_Acorn_BBC_Micro.jpg: Wikimedia Commons, simon.inns, CC BY 2.0 (measurement/colour only, not in textures).
+- wc_Acorn_BBC_Model_B_with_peripherals_2190363690_.jpg: Wikimedia Commons, CC BY 2.0 (context only).
+- wc_BBC_Micro_Model_B_rear_ports.jpg, wc_Acorn_BBC_B_microcomputer_-_keyboard.jpg, wc_Acorn_BBC_Model_B_-_Retrosystems_2010.jpg: Wikimedia Commons, CC BY-SA 2.0 (measurement only; not projected into textures, no adaptation made). Author and attribution per each Commons file page.
+- wc_BBC_B_Econet.jpg: Wikimedia Commons, CC BY-SA 4.0 (measurement only).
+- logos/domesday86_Acorn-BBC-Owl-Logo.svg and -PNG.png: domesday86.com (site footer CC BY-SA 4.0; the underlying mark is a BBC/Acorn trademark). Reference/geometry source only; the model's owl is our own re-trace.
+- logos/fascia_text_crop_A_BBC_microcomputer_CC0.png (CC0) and fascia_text_crop_Acorn_BBC_Microcomputer_PD.png (public domain): crops for tracing.
+- extracted/dbhq_bbc-keyboard_key_centres_mm.csv: key centres taken from github.com/dbhq-uk/bbc-keyboard (KiCad PCB), MIT License, Copyright (c) 2023 Dominic Beesley. Permission is granted, free of charge, to use, copy, modify, merge, publish and distribute the data, provided this copyright and permission notice is included; the data is provided "as is" without warranty. Also cross-checked against github.com/dbhq-uk/6502 (MIT).
+- Facts and measurements (dimensions, pitch) from published specifications; no text reproduced.
+
+FONTS AND PRINT ATLASES (finish stage)
+- textures/*.png (key legends, fascia text + owl, LED labels, rear plate, mains panel, underside strip and labels, Cumana label and number boxes, Cumana rear rating label and switch legends, ribbon cable) are rendered by scripts/build_final.py from fonts and simple vector shapes. No photo pixels are used. The owl is rebuilt from the dot grid (dot centres snapped to the grid and stored as a table in the script); the SVG is not read or shipped.
+- fonts/Inter.woff2: Inter, Copyright (c) 2016 The Inter Project Authors, SIL Open Font License 1.1 (fonts/OFL-1.1.txt). Copied from Blender 5.2's bundled fonts.
+- fonts/SourceSerif4-Regular.woff2, fonts/SourceSerif4-It.woff2: Source Serif 4, Copyright 2014-2021 Adobe, Reserved Font Name 'Source', SIL Open Font License 1.1 (fonts/SourceSerif4-LICENSE.md). Copied from the Rust toolchain docs.
+
+REFERENCE ONLY, NOT REDISTRIBUTED IN THE MODEL (copyright holders retain rights)
+- Acorn BBC Microcomputer Service Manual (1985), pages 79 and 81 (images/s35_...png) and Oct 85 Section 2 extract (extracted/S27...md): (c) Acorn Computers / respective rights holders. Used for form and dimensions only.
+- Cumana dual disk drive datasheet / advertisement, Micro User May 1985 (extracted/S09...md, images/cumana_datasheet_p1_dual_drive_photo.png): (c) Cumana / magazine publisher. Dimensions only.
+- images/ch_cumana_flat_dual_drive.jpg: (c) Centre for Computing History, all rights reserved. Form tracing only.
+- images/user_cumana_rear_ref.webp: the user's own photo of a Cumana drive rear, supplied for this model. Layout, sizes and colours only; the rear label and the CUMANA ring logo are redrawn as our own vectors (no photo pixels).
+- images/ca_bbc_iss1_underneath.jpg: classicacorn.computinghistory.org.uk (Chris's Acorns archive), rights unclear. Layout reference only.
+- Science Museum Group object records (co8033133, co8414730): dimension snippets only, CC BY-NC-SA, non-commercial; no content used.
+- Third-party analyses (github.com/dbhq-uk/6502 data, geekhack and stardot forum posts, Deskthority wiki): consulted as secondary information, not copied.
+
+REMOVED FROM THE REFERENCE SET (examined, not used): Commons Cumana interface-board and AND01 drive photos (CC BY-SA 3.0, Chris Whytehead), NTM/UMI museum photo (CC BY 2.0), Atari/Beeb30 exhibition shots, issue 4/7 PCB photos, SMK keyboard photo, KBD photo, Type 1 interior photos. Listed in decisions.md.

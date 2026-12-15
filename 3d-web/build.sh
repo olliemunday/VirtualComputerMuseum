@@ -18,16 +18,16 @@ cd "$(dirname "$0")"
 mkdir -p dist/assets/emulators
 sed 's#/src/main.ts#/assets/main.js#' index.html > dist/index.html
 sed 's#/src/punch-card.ts#/assets/punch-card.js#' punch-card.html > dist/punch-card.html
-sed 's#/src/pdp7-exhibit.ts#/assets/pdp7-exhibit.js#' pdp-7.html > dist/pdp-7.html
 # The emulators stay separate files: 86Box's pthread workers import ./86Box.js by URL, next to 86Box.worker.js.
 # (their .wasm files go through esbuild's file loader instead, see src/vms.ts)
 cp src/vm/emulators/*.js dist/assets/emulators/
 
 [ "$1" = "watch" ] && mode=--watch || mode=--minify
-exec esbuild src/main.ts src/punch-card.ts src/pdp7-exhibit.ts src/pdp7/pdp7-worker.ts src/vm/worker.ts src/vm/audio-worklet.ts \
+exec esbuild src/main.ts src/punch-card.ts src/pdp7/pdp7-worker.ts src/vm/worker.ts src/vm/audio-worklet.ts src/vm/chunk-worker.ts src/media/io-worker.ts src/package/script-worker.ts \
   --bundle --format=esm --target=es2022 --sourcemap \
   --outdir=dist/assets --entry-names=[name] \
-  --loader:.wasm=file --asset-names=[name]-[hash] --public-path=/assets \
+  --loader:.wasm=file --loader:.hdr=file --asset-names=[name]-[hash] --public-path=/assets \
   --external:./emulators/*.js \
   --define:import.meta.env.BASE_URL='"/"' \
+  --define:import.meta.env.WEB_RELEASE=$([ "$WEB_RELEASE" = 1 ] && echo true || echo false) \
   --log-level=info $mode

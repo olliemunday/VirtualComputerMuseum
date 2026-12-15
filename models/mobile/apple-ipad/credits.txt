@@ -1,0 +1,44 @@
+Apple iPad (1st generation, Wi-Fi A1219) model: credits and licences
+
+Trademarks: Apple, the Apple logo and iPad are trademarks of Apple Inc. This model is an unaffiliated educational/museum reproduction; it is not endorsed by, sponsored by or connected to Apple Inc.
+
+REFERENCE PHOTOGRAPHS (files in reference/images/; used for measurement and as the source of the back logo/wordmark traces)
+
+Public domain (Evan-Amos, Wikimedia Commons):
+- IPad-WiFi-1stGen.jpg  https://commons.wikimedia.org/wiki/File:IPad-WiFi-1stGen.jpg
+- 1st-Gen-iPad-WiFi-iBooks.jpg  https://commons.wikimedia.org/wiki/File:1st-Gen-iPad-WiFi-iBooks.jpg
+
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/):
+- Raimond Spekking, "IPad, model A1337, without display-3853 .. 3859.jpg" (7 files, disk names IPad_model_A1337_without_display-3853..3859.jpg), https://commons.wikimedia.org/wiki/Category:IPad_(model_A1337)
+- Raimond Spekking, "IPad, model A1337 - back cover with Wifi antenna-4612.jpg" (disk: IPad_model_A1337_-_back_cover_with_Wifi_antenna-4612.jpg), https://commons.wikimedia.org/wiki/File:IPad,_model_A1337_-_back_cover_with_Wifi_antenna-4612.jpg
+- Bearded90, "Volume Speaker of The 1st iPad.jpeg", https://commons.wikimedia.org/wiki/File:Volume_Speaker_of_The_1st_iPad.jpeg
+- Song Shiyi (宋世怡), "IPad First Gen.jpg", https://commons.wikimedia.org/wiki/File:IPad_First_Gen.jpg
+- Mariordo (Mario Roberto Duran Ortiz), "Wikipedia 1st gen iPad & iPad Mini 03 2013 6246.jpg" (disk: Wikipedia_1st_gen_iPad_iPad_Mini_03_2013_6246.jpg), https://commons.wikimedia.org/wiki/File:Wikipedia_1st_gen_iPad_%26_iPad_Mini_03_2013_6246.jpg
+
+CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/):
+- BrokenSphere, "64 GB iPad underside 2.JPG", https://commons.wikimedia.org/wiki/File:64_GB_iPad_underside_2.JPG
+
+CC BY 2.0 (https://creativecommons.org/licenses/by/2.0/):
+- Yutaka Tsutano, "Original iPad wi-fi and wi-fi 3G.jpg", https://commons.wikimedia.org/wiki/File:Original_iPad_wi-fi_and_wi-fi_3G.jpg
+- Yutaka Tsutano, "IPad ^ Friends - Flickr - Yutaka Tsutano.jpg" (disk: IPad_Friends_-_Flickr_-_Yutaka_Tsutano.jpg), https://commons.wikimedia.org/wiki/File:IPad_%5E_Friends_-_Flickr_-_Yutaka_Tsutano.jpg
+- Robert Scoble (original photo), derivative work by Pattafix, "IPad 1 and 2 profile-no-background.jpg", https://commons.wikimedia.org/wiki/File:IPad_1_and_2_profile-no-background.jpg
+
+No changes were made to the photographs themselves; they are kept as reference only. Dimensions, positions and colour values taken from them are facts.
+
+TEXT SOURCES (facts only: dimensions, weight, model number, glass thickness)
+- Apple Inc., "iPad (1st generation) technical specifications", https://support.apple.com/en-us/112438 (copyright Apple; dimensions and weight cited as facts only). Saved as reference/extracted/apple_ipad_tech_specs.txt.
+- iFixit, "iPad Teardown" (https://www.ifixit.com/Teardown/iPad+Teardown/2183) and "iPad FCC Teardown" (https://www.ifixit.com/Teardown/iPad+FCC+Teardown/2197), licensed CC BY-NC-SA 3.0. Only facts are used (overall dimensions, model A1219, glass about 1.18 mm, three audio ports on the bottom edge); no iFixit photographs or prose are included in the model. The excerpt in reference/extracted/ifixit_teardown_excerpt.txt is for internal reference only and is not to be redistributed with the model.
+- Wikipedia, "iPad (1st generation)" infobox, https://en.wikipedia.org/wiki/IPad_(1st_generation), CC BY-SA. Saved as reference/extracted/wikipedia_ipad1_infobox.txt; used as a rounded cross-check.
+
+LOGO AND WORDMARK (ShareAlike)
+reference/ipad1_back_apple_logo_traced.svg and reference/ipad1_back_ipad_wordmark_traced.svg are polygon traces made by us (scripts/trace_logo_wordmark.py) from Raimond Spekking's CC BY-SA 4.0 photographs "IPad, model A1337, without display-3854.jpg" (logo) and "...-3855.jpg" (wordmark). The `Back Logo` and `Back Wordmark` meshes built from these traces (smoothed by scripts/build.py) are an adaptation of those photographs. They are therefore attributed to Raimond Spekking (https://commons.wikimedia.org/wiki/Category:IPad_(model_A1337)), were changed (traced to vector outlines, smoothed and modelled as flush inlay/engraving geometry), and are shared under CC BY-SA 4.0. ShareAlike applies to those meshes and the files that carry them; it does not extend to the rest of the museum scene as separate works.
+
+BACK SMALL PRINT, SYMBOLS, HOME GLYPH (textures/ipad_body_*.png)
+- Typeset by scripts/finish.py with the Inter typeface (Rasmus Andersson, SIL Open Font License 1.1, https://rsms.me/inter/), as bundled with Blender (datafiles/fonts/Inter.woff2). Inter stands in for Apple's Myriad; only rendered glyph shapes are baked into the textures, the font file is not redistributed.
+- Text content is generic (Model A1219, no FCC/IC/EMC numbers, no serial). Layout positions follow I6/I7 measurements (facts). Regulatory symbols (FC, crossed-out bin, CE, alert) and the home button glyph are simple shapes drawn by our own code. The underlying Apple logo and "iPad" lettering remain trademarks of Apple Inc. (see above).
+
+OTHER FILES
+- reference/Apple_logo_black.svg: Wikimedia Commons, public domain, trademarked; kept for cross-checking only and not used on the model.
+- scripts/trace_logo_wordmark.py, scripts/build.py, scripts/finish.py: own code.
+
+Model, textures and exhibit text: Virtual Computer Museum project. Positions and sizes marked ESTIMATE in model-brief.md are the project's own estimates.

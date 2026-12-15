@@ -1,0 +1,28 @@
+# VM folders (3d-web/vms/<id>) that go on the public site. One per line; # starts a comment.
+# Not listed = not uploaded: the machine still shows, but its power button reports missing files.
+
+# Mac OS
+imac-g3-os9
+imac-g4-osx-10.1
+mac-128k-system1
+
+# Small machines
+a3010-riscos311
+alto-bravox
+apple-ipod-1g
+c64-basic
+intellec8
+pc-deskpro386
+pc-ibm5150-basic
+pdp7-unix
+pet-2001-basic
+psp-homebrew
+
+# Bigger OS disks
+next-cube-nextstep-2.2
+iphone
+
+# Desktop app only (the Custom PC Builder is left out of the website): pc-parts pc-p166-win95 pc-pvi486-win95
+
+# Never: local-only BIOS / game ROMs
+# dreamcast-bios dreamcast-sa2 dreamcast-test nes snes genesis trs-80

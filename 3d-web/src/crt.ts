@@ -31,6 +31,17 @@ export type CrtOptions = {
   persistence?: [number, number, number];
   /** Seconds a cold tube takes to come up to a full picture. Default 0: no warm-up. */
   warmUp?: number;
+  /**
+   * How much wider the beam is in a cold tube (1 = no change): the picture comes up soft and sharpens as the
+   * cathode and focus voltage settle, after the brightness. Needs warmUp. Default 1.
+   */
+  warmFocus?: number;
+  /**
+   * Seconds the picture takes to die away when the machine is switched off (0: it just goes black, the default).
+   * The deflection stops first while the tube is still charged: the raster folds to a bright line, then to a dot
+   * in the middle that fades (screen.ts powerOffScreen).
+   */
+  offCollapse?: number;
   /** The picture arrives as PAL composite video (see CompositeOptions); default: clean RGB. */
   composite?: CompositeOptions;
 };
@@ -57,10 +68,11 @@ export type CompositeOptions = {
   saturation?: number;
 };
 
-// Bondi iMac: 15" shadow-mask tube, 0.28 mm dot pitch, ~280 x 210 mm picture. Phosphors in a row sit
-// 0.28/sqrt(3) = 0.162 mm apart; rows are 0.14 mm apart, each offset by half a triad.
+// Bondi iMac: 15" shadow-mask tube, ~280 x 210 mm picture, run at 1024 x 768. The real 0.28 mm pitch would give
+// 1730 x 1460 phosphors, finer than the picture and too small to see; instead one triad spans 2 screen pixels
+// (1536 dot columns = 3 per triad, 1024 / 2 triads), rows keep the real 0.844 row/column ratio, each offset by half a triad.
 export const IMAC_G3_CRT: CrtOptions = {
-  mask: 'shadow', maskColumns: 1730, maskRows: 1460, maskStrength: 0.7,
+  mask: 'shadow', maskColumns: 1536, maskRows: 1296, maskStrength: 0.7,
   beamMin: 0.2, beamMax: 0.4, halation: 0.07, vignette: 0.18,
   // P22 phosphors: green and blue die away in well under a millisecond, but the red one (Y2O2S:Eu)
   // glows for a few ms, so over a 16.7 ms frame it leaves a faint warm trail behind moving bright areas.
@@ -68,13 +80,22 @@ export const IMAC_G3_CRT: CrtOptions = {
   warmUp: 10,
 };
 
-// Macintosh 128K: 9" black-and-white tube (512 x 342 on ~181 x 121 mm). One white phosphor, so no
-// colour mask (maskStrength 0) and no fringing; sharp, fairly thin scanlines, a little glow around
-// white, and corner falloff. The faceplate's curvature comes from the model's own glass.
+// Macintosh 128K: 9" black-and-white tube (512 x 342 at 72 dpi, ~181 x 121 mm, 60.15 Hz). One white phosphor
+// (P4-type: a continuous layer, no dots or stripes), so no mask (maskStrength 0) and no fringing; sharp, fairly
+// thin scanlines (342 lines on a small face show clearly), a little glow round white, and corner falloff. The
+// faceplate's curvature comes from the model's own glass.
+// P4 white is a mix of a blue (ZnS:Ag) and a yellow (ZnCdS:Cu) phosphor with a slightly cool cast. The blue dies away
+// at once, the yellow lingers a few ms, so the pointer and moving windows leave a faint warm smear for a frame or two.
+// The unlit tube is not quite black (the brightness knob under the front sits a little up). Switched on, nothing shows
+// for a second, the picture takes about 12 s to come up, soft at first; switched off, the analog board's deflection stops
+// before the anode discharges, so the picture folds to a line and then a bright dot that fades (the compact Macs' spot).
 export const MAC_128K_CRT: CrtOptions = {
   mask: 'aperture', maskColumns: 512, maskRows: 342, maskStrength: 0,
-  beamMin: 0.36, beamMax: 0.52, halation: 0.1, vignette: 0.28,
-  tint: [0.9, 0.96, 1],
+  beamMin: 0.34, beamMax: 0.52, halation: 0.1, vignette: 0.28,
+  tint: [0.9, 0.96, 1.03], floor: 0.005,
+  persistence: [0.1, 0.09, 0.03],
+  warmUp: 12, warmFocus: 2.4,
+  offCollapse: 1.4,
 };
 
 // IBM 5151 monochrome display: 12" tube, P39 green phosphor (long persistence, so a soft glow), driven by
@@ -95,12 +116,35 @@ export const COMPAQ_COLOR_CRT: CrtOptions = {
   beamMin: 0.32, beamMax: 0.52, halation: 0.08, vignette: 0.22,
 };
 
-// Sony PVM-1341 (with the PlayStation): 13" Trinitron, an aperture grille (vertical stripes) of ~0.25 mm pitch
-// on a ~265 mm wide picture, about 1060 triads. The PlayStation draws 224/240 lines (448/480 interlaced), so the
-// scanlines are clear but soft.
+// Sony PVM-1341 (with the PlayStation): 13" Trinitron (A34JHS12X, P22 phosphors), an aperture grille (vertical
+// stripes) on a ~265 mm wide picture. Sony's manual and the CRT Database give no pitch: it is a "coarser pitch"
+// tube rated 450 TVL, and the 0.25 mm Super Fine Pitch tube is the 1342Q/1344Q's only. 0.25 mm would need ~790 TVL,
+// so the pitch is estimated at ~0.37 mm: about 715 triads, 2150 stripes. Replace with a measured figure if found.
+// The PlayStation draws 224/240 lines (448/480 interlaced), so the scanlines are clear but soft.
+// A cold tube takes a few seconds to come up (its power button: tv-power.ts); lit with no signal, the raster
+// still glows a little (floor).
 export const PVM_1341_CRT: CrtOptions = {
-  mask: 'aperture', maskColumns: 3180, maskRows: 0, maskStrength: 0.5,
+  mask: 'aperture', maskColumns: 2150, maskRows: 0, maskStrength: 0.5,
   beamMin: 0.3, beamMax: 0.5, halation: 0.08, vignette: 0.2,
+  floor: 0.012, warmUp: 3,
+};
+
+// Elonex 14" SVGA monitor (the Custom PC's): a shadow-mask colour tube, 0.28 mm dot pitch, ~260 x 195 mm of
+// picture. Phosphors in a row sit 0.28/sqrt(3) = 0.162 mm apart and rows 0.14 mm apart. The PC drives it at
+// 640 x 480 to 800 x 600, so the scanlines are fine and soft.
+export const ELONEX_CRT: CrtOptions = {
+  mask: 'shadow', maskColumns: 1600, maskRows: 1390, maskStrength: 0.55,
+  beamMin: 0.3, beamMax: 0.5, halation: 0.08, vignette: 0.22,
+  floor: 0.012, warmUp: 4,
+};
+
+// Dell M780 17" monitor (a Custom PC choice): a shadow-mask colour tube, ~0.27 mm dot pitch, ~325 x 244 mm of
+// picture (16" viewable). Phosphors in a row sit 0.27/sqrt(3) = 0.156 mm apart and rows 0.135 mm apart. Finer
+// than the Elonex: up to 1280 x 1024, so at PC resolutions the scanlines barely show.
+export const DELL_M780_CRT: CrtOptions = {
+  mask: 'shadow', maskColumns: 2080, maskRows: 1800, maskStrength: 0.5,
+  beamMin: 0.3, beamMax: 0.48, halation: 0.07, vignette: 0.2,
+  floor: 0.01, warmUp: 4,
 };
 
 // Panasonic 14" colour TV (with the Dreamcast): a consumer shadow-mask tube, ~0.6 mm dot pitch over a ~285 mm
@@ -108,6 +152,7 @@ export const PVM_1341_CRT: CrtOptions = {
 export const PANASONIC_TV_CRT: CrtOptions = {
   mask: 'shadow', maskColumns: 820, maskRows: 700, maskStrength: 0.45,
   beamMin: 0.35, beamMax: 0.55, halation: 0.1, vignette: 0.25,
+  floor: 0.016, warmUp: 5,   // a consumer tube: slower to warm, blacks a little lifted
 };
 
 // Commodore 1702 (with the Commodore 64): 13" shadow-mask colour TV-style monitor, coarse ~0.64 mm dot pitch, about
@@ -118,11 +163,38 @@ export const COMMODORE_1702_CRT: CrtOptions = {
   beamMin: 0.35, beamMax: 0.55, halation: 0.1, vignette: 0.25,
 };
 
-// Apple Monitor (with the Apple II): a 12" colour monitor, fairly fine shadow mask, ~0.43 mm pitch over a ~230 mm
-// picture. The //e's 560 x 192 (doubled to 384 lines) picture leaves clear scanlines.
+// Apple green-screen monitor (with the Apple II, as the Monitor II / Monitor ///): a 12" tube with one P31 green
+// phosphor, so no mask and no colour. The emulator draws grey (emulators/apple2/vm/src/lib.rs: hi-res as the bits
+// themselves, no artifact colour) with every second of its 384 rows dark, so each of the 192 Apple lines is one beam
+// with a visible gap below it; bright beams bloom (beamMax) into the gaps. P31 is a cool, slightly blue-leaning green
+// (CIE x 0.226, y 0.595) that glows in the faceplate (halation). That green is outside sRGB: in linear sRGB it is
+// (-0.46, 1.52, 0.14), so it is brought in along the line to white (same hue, the least saturation lost): (0, 1, 0.30),
+// scaled to 2.4 to make up for the dark rows. P31 falls to 10 % in ~40 us; only its faint tail is left a frame later, and
+// as one phosphor it fades evenly (equal persistence keeps the hue). The unlit tube shows a faint green-grey (floor).
+// The monitor comes up over ~6 s, the beam soft at first; switched off with the Apple II, its picture just goes.
 export const APPLE_MONITOR_CRT: CrtOptions = {
-  mask: 'shadow', maskColumns: 760, maskRows: 600, maskStrength: 0.4,
-  beamMin: 0.4, beamMax: 0.6, halation: 0.1, vignette: 0.25,
+  mask: 'aperture', maskColumns: 560, maskRows: 384, maskStrength: 0,
+  beamMin: 0.5, beamMax: 0.9, halation: 0.18, vignette: 0.3,
+  tint: [0, 2.4, 0.72], floor: 0.006,
+  persistence: [0.04, 0.04, 0.04],
+  warmUp: 6, warmFocus: 1.8,
+};
+
+// Xerox Alto (the 608 x 808 portrait tube, a white phosphor, about 210 x 280 mm of picture): one phosphor, so no mask.
+// Bit-mapped black and white at 808 lines on that face: fine scanlines, a little glow round the white and mild corner falloff.
+export const ALTO_CRT: CrtOptions = {
+  mask: 'aperture', maskColumns: 608, maskRows: 808, maskStrength: 0,
+  beamMin: 0.45, beamMax: 0.7, halation: 0.08, vignette: 0.22,
+  tint: [1.0, 0.98, 0.92], floor: 0.004,
+};
+
+// TRS-80 Model I's monitor (the Radio Shack / Realistic video display, a modified 12" TV tube): black and white, a white P4
+// phosphor with a slightly cool cast, one phosphor so no mask. The 384 x 192 picture (64 x 16 characters of 6 x 12 dots) is
+// stretched to the 4:3 face, so each of the 192 lines is a fat, soft scanline with a lot of glow round the characters.
+export const TRS80_CRT: CrtOptions = {
+  mask: 'aperture', maskColumns: 384, maskRows: 192, maskStrength: 0,
+  beamMin: 0.45, beamMax: 0.65, halation: 0.14, vignette: 0.3,
+  tint: [0.92, 0.96, 1.04], floor: 0.006,
 };
 
 // Commodore PET 2001: its built-in 9" monochrome tube (about 190 x 140 mm of picture), a white phosphor with a
@@ -148,6 +220,16 @@ export const NEXT_MEGAPIXEL_CRT: CrtOptions = {
   warmUp: 12,
 };
 
+// The SGI Indigo2's 21" colour monitor (the model's glass is 400 x 300 mm), driven by Newport at 1280 x 1024. The tube
+// type is not recorded here, so the mask is a generic fine one: about 4500 phosphor columns (~0.27 mm triads), more than
+// the picture's 1280 pixels so it does not beat against them, at modest contrast. 1024 lines on the face: thin, faint
+// scanlines.
+export const SGI_21IN_CRT: CrtOptions = {
+  mask: 'aperture', maskColumns: 4500, maskRows: 0, maskStrength: 0.3,
+  beamMin: 0.35, beamMax: 0.5, halation: 0.06, vignette: 0.18,
+  warmUp: 8,
+};
+
 // The PVM-1341 fed composite video on its LINE A input (the Archimedes A3010's phono video lead): the same tube,
 // with RISC OS's 640-pixel desktop going through PAL composite. Its luma is good for ~5 MHz (a little soft at
 // 640 across), its chroma for ~1.3 MHz (colour smears over ~3 pixels), and the PVM's notch filter leaves some
@@ -169,7 +251,13 @@ export function crtUniforms(o: CrtOptions) {
     crtVignette: { value: o.vignette },
     crtFloor: { value: o.floor ?? 0 },
     crtGain: { value: 1 },
+    /** Beam width multiplier (a cold tube is out of focus; screen.ts eases it to 1). */
     crtFocus: { value: 1 },
+    /** The raster's size (x, y; 1 = the full picture, shrinking as the deflection dies at switch-off) and its brightness. */
+    crtRaster: { value: new THREE.Vector3(1, 1, 1) },
+    /** On-screen display drawn over the picture (a TV's input label; screen.ts showTvOsd), and how bright it is, 0..1. */
+    crtOsd: { value: null as THREE.Texture | null },
+    crtOsdLevel: { value: 0 },
     crtTrail: { value: null as THREE.Texture | null },
     crtTint: { value: new THREE.Vector3(...(o.tint ?? [1, 1, 1])) },
     /** Seconds since start: moves the composite dot crawl. */
@@ -201,8 +289,11 @@ uniform float crtVignette;
 uniform vec3 crtTint;
 uniform float crtFloor;
 uniform float crtGain;    // brightness while warming up, 0..1
-uniform float crtFocus;   // 0: soft and colourless .. 1: sharp, full colour
+uniform float crtFocus;   // beam width multiplier, 1 = in focus
+uniform vec3 crtRaster;   // raster size x, y (1 = full) and brightness, for the switch-off collapse
 uniform sampler2D crtTrail;
+uniform sampler2D crtOsd;
+uniform float crtOsdLevel;
 uniform float crtTime;
 uniform vec3 crtComposite;
 uniform vec3 crtComposite2;
@@ -249,51 +340,59 @@ export function crtMapFragmentGlsl(mask: CrtOptions['mask'], persist = false, co
   #define CRT_TEX(p) texture2D(${persist ? 'crtTrail' : 'map'}, p)
   #define CRT_PI 3.14159265
   // Amplitude left of a cosine of 'f' cycles per pixel after a Gaussian pixel filter
-  // (sigma = 0.45 px: exp(-2 pi^2 sigma^2 f^2); about 0.45 at the Nyquist limit, so no moire).
-  #define CRT_DAMP(f) exp(-4.0 * dot(f, f))
+  // (sigma = 0.36 px: exp(-2 pi^2 sigma^2 f^2); about 0.52 at the Nyquist limit, so no moire; kept small so a 1x screen stays sharp).
+  #define CRT_DAMP(f) exp(-2.6 * dot(f, f))
 
   vec2 texSize = vec2(textureSize(map, 0));
-  vec2 uv = vMapUv;
+  // The raster about the tube's centre: the full picture normally, folding up at switch-off.
+  vec2 uv = (vMapUv - 0.5) / crtRaster.xy + 0.5;
 
   // --- Scanlines: the two nearest source rows, each drawn as a Gaussian beam --------------------
   float y = uv.y * texSize.y - 0.5;          // in rows, 0 at the centre of the first row
   float row0 = floor(y);
   float d = y - row0;                        // distance below row0's centre
   ${composite ? compositeRow('c0', '(row0 + 0.5) / texSize.y') + compositeRow('c1', '(row0 + 1.5) / texSize.y') : /* glsl */ `
-  vec3 c0 = CRT_TEX(vec2(uv.x, (row0 + 0.5) / texSize.y)).rgb;
-  vec3 c1 = CRT_TEX(vec2(uv.x, (row0 + 1.5) / texSize.y)).rgb;`}
+  // Horizontal minification (picture drawn smaller than its pixels, e.g. 1024 px on a 1x screen): one bilinear
+  // tap skips texels and smears. Average a 1-4-6-4-1 binomial over the pixel's footprint instead.
+  float sx = 0.33 * max(length(vec2(dFdx(uv.x), dFdy(uv.x))) * texSize.x - 0.7, 0.0) / texSize.x;
+  #define CRT_ROW(vv) ((CRT_TEX(vec2(uv.x - 2.0 * sx, vv)).rgb + CRT_TEX(vec2(uv.x + 2.0 * sx, vv)).rgb) * 0.0625 \\
+    + (CRT_TEX(vec2(uv.x - sx, vv)).rgb + CRT_TEX(vec2(uv.x + sx, vv)).rgb) * 0.25 + CRT_TEX(vec2(uv.x, vv)).rgb * 0.375)
+  vec3 c0 = CRT_ROW((row0 + 0.5) / texSize.y);
+  vec3 c1 = CRT_ROW((row0 + 1.5) / texSize.y);`}
 
   // Pixel footprint in rows. The beam is convolved with the pixel filter (variances add), so
   // scanlines blur out exactly as fast as the screen can no longer show them.
   float rowsPerPx = length(vec2(dFdx(y), dFdy(y)));
-  float sigPx = 0.4 * rowsPerPx;
+  float sigPx = 0.3 * rowsPerPx;
   // Brighter beams are wider (spot bloom): bright areas close their scanline gaps, as on a real tube.
-  vec3 s0 = sqrt(pow(mix(vec3(crtBeam.x), vec3(crtBeam.y), sqrt(c0)), vec3(2.0)) + sigPx * sigPx);
-  vec3 s1 = sqrt(pow(mix(vec3(crtBeam.x), vec3(crtBeam.y), sqrt(c1)), vec3(2.0)) + sigPx * sigPx);
+  vec3 s0 = sqrt(pow(crtFocus * mix(vec3(crtBeam.x), vec3(crtBeam.y), sqrt(c0)), vec3(2.0)) + sigPx * sigPx);
+  vec3 s1 = sqrt(pow(crtFocus * mix(vec3(crtBeam.x), vec3(crtBeam.y), sqrt(c1)), vec3(2.0)) + sigPx * sigPx);
   // Each beam carries the row's average brightness: peak = colour / (sigma * sqrt(2 pi)).
   vec3 scan = c0 * exp(-0.5 * d * d / (s0 * s0)) / (s0 * 2.5066)
             + c1 * exp(-0.5 * (1.0 - d) * (1.0 - d) / (s1 * s1)) / (s1 * 2.5066);
   // Once the beams are much wider than a row, two rows no longer sum to the right level: hand over
   // to plain interpolation.
   scan = mix(scan, mix(c0, c1, d), smoothstep(0.35, 0.7, sigPx));
+  // Vertical minification (more source rows than screen pixels, e.g. 480 lines on ~300 px at 1x): two rows
+  // skip the rest and blur. Box-filter the footprint with 4 taps instead; full weight from 1.2 rows per pixel.
+  ${composite ? '' : /* glsl */ `
+  float vMin = smoothstep(0.8, 1.2, rowsPerPx);
+  if (vMin > 0.0) {
+    vec3 acc = vec3(0.0);
+    for (int k = 0; k < 4; k++) {
+      float vv = (y + 0.5 + (float(k) - 1.5) * 0.25 * rowsPerPx) / texSize.y;
+      acc += CRT_ROW(vv);
+    }
+    scan = mix(scan, acc * 0.25, vMin);
+  }`}
 
   // --- Halation: light scattered in the faceplate glass around bright areas --------------------
-  vec2 h = 2.5 / texSize;
+  vec2 h = 2.5 * crtFocus / texSize;
   vec3 glow = CRT_TEX(uv + vec2(h.x, h.y)).rgb + CRT_TEX(uv + vec2(-h.x, h.y)).rgb
             + CRT_TEX(uv + vec2(h.x, -h.y)).rgb + CRT_TEX(uv + vec2(-h.x, -h.y)).rgb;
   vec3 col = scan + crtHalation * 0.25 * glow;
-
-  // --- Warming up: a cold tube is dim, defocused and washed of colour until it settles ---------------
-  if (crtFocus < 1.0) {
-    float soft = (1.0 - crtFocus) * (1.0 - crtFocus);
-    vec2 b = (1.0 + 14.0 * soft) / texSize;
-    vec3 bl = (CRT_TEX(uv + vec2(b.x, 0.0)).rgb + CRT_TEX(uv - vec2(b.x, 0.0)).rgb + CRT_TEX(uv + vec2(0.0, b.y)).rgb
-             + CRT_TEX(uv - vec2(0.0, b.y)).rgb + CRT_TEX(uv + b).rgb + CRT_TEX(uv - b).rgb
-             + CRT_TEX(uv + vec2(b.x, -b.y)).rgb + CRT_TEX(uv + vec2(-b.x, b.y)).rgb) * 0.125;
-    col = mix(col, bl, clamp(soft * 1.6, 0.0, 1.0));
-    float lum = dot(col, vec3(0.299, 0.587, 0.114));
-    col = mix(vec3(lum) * vec3(0.8, 0.92, 1.0), col, smoothstep(0.15, 0.95, crtFocus));
-  }
+  // On-screen display (a TV's input label): drawn on the raster like the picture, so it gets the mask and warm-up too.
+  if (crtOsdLevel > 0.0) col += texture2D(crtOsd, uv).rgb * crtOsdLevel;
 
   // --- Phosphor mask: a sum of cosines with mean 1, each damped by its frequency per pixel ------
   vec2 cell = uv * crtMaskCells;             // x: phosphor columns, y: dot rows
@@ -316,6 +415,15 @@ export function crtMapFragmentGlsl(mask: CrtOptions['mask'], persist = false, co
   // --- Corner falloff ----------------------------------------------------------------------------
   vec2 q = uv * 2.0 - 1.0;
   col *= 1.0 - crtVignette * pow(dot(q, q) * 0.5, 1.5);
+  // Outside the raster (only while it folds up) the beam never lands; inside, the same charge on less area is brighter.
+  if (crtRaster.x < 1.0 || crtRaster.y < 1.0) {
+    vec2 e = fwidth(uv) * 0.5;
+    vec2 inside = smoothstep(-e, e, uv) * smoothstep(-e, e, 1.0 - uv);
+    // Shrunk to the undeflected spot, the raster is a soft round blob, brightest in the middle.
+    float spot = smoothstep(1.0, 0.2, length(q));
+    float rect = inside.x * inside.y;
+    col *= mix(rect, spot, smoothstep(0.08, 0.03, max(crtRaster.x, crtRaster.y))) * crtRaster.z;
+  }
 
   diffuseColor.rgb *= (max(col, 0.0) + crtFloor * (1.0 - 0.6 * pow(dot(q, q) * 0.5, 1.5))) * crtTint * crtGain;
 #endif

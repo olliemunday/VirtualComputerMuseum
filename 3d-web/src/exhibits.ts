@@ -1,7 +1,6 @@
-// Museum placards: what each machine is, why it mattered and what was inside.
+// Museum exhibits: what each machine is, why it mattered and what was inside.
 //
-// A machine with an entry here gets a placard on the table beside it (src/placard.ts); clicking it
-// opens the full exhibit card (src/exhibit-card.ts). A machine without one simply has no placard.
+// A machine with an entry here gets the exhibit card (src/exhibit-card.ts), opened by the info button.
 // Keyed by Machine.id (src/machines.ts). Every hard number should be traceable to `sources`.
 
 export type Exhibit = {
@@ -9,10 +8,8 @@ export type Exhibit = {
   maker: string;
   /** When it came out, e.g. "August 1998". */
   released: string;
-  /** One line under the name on the placard. */
+  /** One line under the name on the card. */
   tagline: string;
-  /** 3–4 short rows shown on the placard itself (label, value). */
-  facts: [label: string, value: string][];
   /** Why it mattered: 2–4 short paragraphs for the card. */
   story: string[];
   /** The full spec table in the card (label, value). */
@@ -22,8 +19,6 @@ export type Exhibit = {
   /** What it led to. */
   legacy?: string;
   sources: { title: string; url: string }[];
-  /** Nudge the placard when the automatic spot collides with something: metres in the stage's frame, and degrees about the vertical. */
-  placard?: { offset?: [number, number, number]; yaw?: number; /** Its size, 1 = full (20 cm card); default from the machine's size, at least 0.55. */ scale?: number };
 };
 
 export const EXHIBITS: Partial<Record<string, Exhibit>> = {
@@ -31,12 +26,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Apple Computer',
     released: 'August 1998',
     tagline: 'The computer that made beige look old.',
-    facts: [
-      ['Processor', '233 MHz PowerPC G3'],
-      ['Memory', '32 MB'],
-      ['Launch price', 'US$1,299'],
-      ['Sold', 'Over 6 million (all G3s)'],
-    ],
     story: [
       "In 1997 Apple was in trouble. Its computers were expensive, confusing in number and, like most PCs, a box of beige. Steve Jobs had returned after Apple bought NeXT, and he wanted one simple, affordable machine for people who just wanted to get on the Internet.",
       "The iMac put the whole computer behind a curved, translucent case designed by Jony Ive's team. It dropped the floppy drive and the old Apple serial and ADB ports in favor of USB, and added Ethernet and a modem. Setup was meant to take minutes: plug it in, plug it into the phone line.",
@@ -74,12 +63,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Apple Computer',
     released: 'January 1984',
     tagline: 'The computer you pointed at, not typed to.',
-    facts: [
-      ['Processor', '7.83 MHz Motorola 68000'],
-      ['Memory', '128 KB'],
-      ['Launch price', 'US$2,495'],
-      ['Sold', 'About 70,000 in 100 days'],
-    ],
     story: [
       "In the early 1980s most personal computers showed a blinking prompt, and you typed commands to get anything done. Apple's own Lisa had windows and a mouse, but cost nearly US$10,000. Steve Jobs and a small team set out to put that way of working into something ordinary people could afford.",
       "The Macintosh squeezed a screen, floppy drive and computer into one compact beige case you could carry by its handle. Its software drew everything as pictures: icons, menus, windows and a mouse pointer. Fonts and graphics appeared on screen as they would on paper, which was a big change from text-only machines.",
@@ -115,12 +98,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Sony Computer Entertainment',
     released: 'December 1994',
     tagline: 'Games grew up and moved to CD.',
-    facts: [
-      ['Processor', '33.9 MHz MIPS R3000'],
-      ['Memory', '2 MB RAM, 1 MB video'],
-      ['Launch price', '39,800 yen (Japan)'],
-      ['Sold', 'More than 100 million'],
-    ],
     story: [
       "In the late 1980s Sony worked with Nintendo on a CD-ROM add-on for the Super Nintendo. In 1991 Nintendo walked away from the deal and turned to Philips. Sony, stung, decided to build its own game console and finished cutting ties with Nintendo in 1992.",
       "The PlayStation used games on cheap CDs rather than costly cartridges, and a graphics chip made for 3D polygons. It also appealed to older players and was easy for studios to program. The model here, SCPH-1000, went on sale in Japan on 3 December 1994.",
@@ -155,12 +132,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Apple Computer',
     released: 'January 2002',
     tagline: 'A flat screen on a swivel arm, like a desk lamp.',
-    facts: [
-      ['Processor', '700 MHz PowerPC G4'],
-      ['Memory', '128 MB (base model)'],
-      ['Launch price', 'US$1,299 (base model)'],
-      ['Display', '15-inch flat panel'],
-    ],
     story: [
       "The colorful iMac G3 had been a hit, but its deep glass tube made it a bulky thing to put on a desk. Flat LCD screens were getting affordable, and Apple wanted its popular home computer to look like it belonged to the next decade rather than the last one.",
       "The new iMac hid the computer inside a white dome and hung a 15-inch flat panel from it on a chrome arm. The screen could be tilted and swung with one hand and stayed wherever it was left. Inside was a PowerPC G4 chip, a 40 or 60 GB hard drive and a CD-RW, Combo or SuperDrive.",
@@ -197,12 +168,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Apple',
     released: 'October 2009',
     tagline: 'A desktop screen with a computer behind it.',
-    facts: [
-      ['Processor', 'Quad-core Core i5, 2.66 GHz'],
-      ['Memory', '4 GB'],
-      ['Display', '27-inch, 2560 x 1440'],
-      ['Launch price', 'US$1,999 (this Core i5)'],
-    ],
     story: [
       "By 2009 the iMac was a thin aluminum-and-glass all-in-one, and Apple sold it with 20-inch and 24-inch screens. Computer displays were getting sharper and bigger, and photographers and video editors wanted more room to work without buying a separate monitor and tower.",
       "The 27-inch iMac packed a 2560 x 1440 widescreen into a single slab, with the computer inside. Models started at US$1,699, and quad-core Core i5 and i7 chips were on offer. It also doubled as a display: its Mini DisplayPort input could show the picture from another computer. This one is on display only.",
@@ -238,12 +203,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Apple',
     released: 'June 2007',
     tagline: 'A phone you used with your fingers, not a stylus.',
-    facts: [
-      ['Processor', '412 MHz ARM (Samsung)'],
-      ['Memory', '128 MB'],
-      ['Launch price', 'US$499 (4 GB, contract)'],
-      ['Display', '3.5-inch, 320 x 480'],
-    ],
     story: [
       "In 2007 most smartphones had small screens, a plastic keyboard or a stylus, and clumsy menus. Apple had sold the iPod for years and began quietly working on a phone. Steve Jobs announced it in January 2007 as three things in one: a phone, an iPod and an Internet device.",
       "The iPhone had a large touch screen that you drove with your fingers, including pinching to zoom. It ran a cut-down version of Mac OS X, had a real web browser and a 2-megapixel camera, and had no physical keyboard. At first it had no way to add apps. The version here runs iPhone OS 1.0.",
@@ -274,16 +233,38 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: iPhone (1st generation)', url: 'https://en.wikipedia.org/wiki/IPhone_(1st_generation)' },
     ],
   },
+  ps2: {
+    maker: 'Sony Computer Entertainment',
+    released: 'March 2000',
+    tagline: 'A games console that also played DVDs.',
+    story: [
+      "The PlayStation had made Sony a games company. Its successor, launched in Japan in March 2000, was built around a new processor Sony designed with Toshiba, the Emotion Engine, and a separate Graphics Synthesizer chip that drew the picture.",
+      "It read games from DVD as well as CD, and played DVD films, at a time when a DVD player alone was costly. It also ran most original PlayStation games, using the older console's processor as its input and output chip.",
+      "In the Virtual Computer Museum desktop app this console runs a PlayStation 2 emulator as a native program. On the website it is on display only.",
+    ],
+    specs: [
+      ['Processor', 'Emotion Engine (MIPS R5900 core), 294.912 MHz'],
+      ['Graphics', 'Graphics Synthesizer, 4 MB embedded video memory'],
+      ['Memory', '32 MB Direct RDRAM'],
+      ['Media', 'DVD-ROM and CD-ROM'],
+      ['Sound', 'SPU2, 48 channels'],
+      ['I/O processor', 'PlayStation CPU (MIPS R3000A-compatible)'],
+      ['Controllers', 'Two DualShock 2 ports, two memory card slots'],
+    ],
+    didYouKnow: [
+      "The I/O processor is essentially the original PlayStation's CPU, which is how the PlayStation 2 plays older PlayStation games.",
+      "Games could change screen resolution as they ran; many drew at 512 or 640 pixels across.",
+    ],
+    legacy: "The PlayStation 2 became the best-selling games console of all time, and showed a console could double as a living-room media player.",
+    sources: [
+      { title: 'PlayStation 2 (Wikipedia)', url: 'https://en.wikipedia.org/wiki/PlayStation_2' },
+      { title: 'PlayStation 2 technical specifications (Wikipedia)', url: 'https://en.wikipedia.org/wiki/PlayStation_2_technical_specifications' },
+    ],
+  },
   'iphone-4': {
     maker: 'Apple',
     released: 'June 2010',
     tagline: 'Glass and steel, and a screen too sharp to see pixels.',
-    facts: [
-      ['Processor', 'Apple A4'],
-      ['Display', '3.5-inch, 960 x 640'],
-      ['Pixel density', '326 pixels per inch'],
-      ['Launch price', 'US$199 (16 GB, contract)'],
-    ],
     story: [
       "By 2010 smartphones were common, and the iPhone had gained apps, faster chips and a following. But screens still looked grainy up close. Apple wanted a phone with a display sharp enough that the eye could not pick out single pixels at normal reading distance.",
       "The iPhone 4 added the Retina display, with four times the pixels of earlier iPhones. It had a glass front and back, a stainless steel frame that doubled as the antenna, a front camera for FaceTime video calls and Apple's own A4 chip. Apple announced it in June 2010 at US$199 (16 GB) and US$299 (32 GB) with a two-year contract. This one is on display only.",
@@ -314,16 +295,74 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Low End Mac: iPhone 4 (GSM)', url: 'https://lowendmac.com/2010/iphone-4-gsm/' },
     ],
   },
+  'apple-ipod-1g': {
+    maker: 'Apple',
+    released: 'November 2001',
+    tagline: '1,000 songs in your pocket.',
+    story: [
+      "In 2001 most portable music players held only a CD or two of songs. Apple had just released iTunes for the Mac and wanted a player small enough for a pocket that could carry a whole music library and fill up quickly.",
+      "Apple announced the iPod on 23 October 2001: a super-thin 5 GB hard drive holding up to 1,000 CD-quality songs, a 160 x 128 monochrome LCD, and a scroll wheel turned with the thumb to move through long lists. It plugged into a Mac by FireWire and synced with iTunes 2, which Apple said could load 1,000 songs in under ten minutes. It went on sale on 10 November 2001 at US$399. This one is on display only.",
+      "Its rechargeable lithium polymer battery played up to 10 hours of continuous music, by Apple's figure, and the whole player weighed 6.5 ounces.",
+    ],
+    specs: [
+      ['Model', 'M8541'],
+      ['Storage', '5 GB, 1.8-inch hard drive'],
+      ['Capacity', 'Up to 1,000 songs'],
+      ['Display', 'Monochrome LCD, 160 x 128, backlit'],
+      ['Controls', 'Mechanical scroll wheel, four buttons and a centre select button'],
+      ['Connection', 'FireWire'],
+      ['Battery life', 'Up to 10 hours (Apple)'],
+      ['Price', 'US$399'],
+      ['Size', '102 x 62 x 20 mm'],
+    ],
+    didYouKnow: [
+      "The first iPod's scroll wheel physically turned.",
+      "Scrolling sped up automatically through long lists, so a large library could be crossed with a quick spin of the wheel.",
+      "The screen had a white LED backlight for reading it in the dark.",
+    ],
+    legacy: "The iPod was the first of a long line of Apple music players, and its pocket-sized library of songs became the model that later players followed.",
+    sources: [
+      { title: 'Apple Newsroom: Apple Presents iPod', url: 'https://www.apple.com/newsroom/2001/10/23Apple-Presents-iPod/' },
+      { title: 'Wikipedia: iPod Classic', url: 'https://en.wikipedia.org/wiki/IPod_Classic' },
+    ],
+  },
+  'apple-ipad': {
+    maker: 'Apple',
+    released: 'April 2010',
+    tagline: 'A big glass screen you held in your hands.',
+    story: [
+      "By 2010 laptops were getting smaller and phones were getting smarter, but nothing in between had caught on. Tablet PCs worked with a pen had been around for years without catching on widely. Steve Jobs announced the iPad in January 2010 as a new kind of device, better than a laptop or a phone for browsing, reading, photos and video.",
+      "The iPad was essentially a large iPhone without the phone: a 9.7-inch multi-touch screen, an aluminium back, a Home button and almost nothing else. It ran iPhone OS 3.2 on Apple's own A4 chip, which made its debut here, and had no camera. Apps made for the iPhone ran on it too, in a window or scaled up. The Wi-Fi model went on sale in the US on 3 April 2010, from US$499 for 16 GB. This one is on display only.",
+      "Apple said it sold over 300,000 on the first day in the US. Its later updates stopped at iOS 5.1.1. Its success made the tablet a mainstream kind of computer, and rival makers soon followed with their own.",
+    ],
+    specs: [
+      ['Processor', 'Apple A4, 1 GHz'],
+      ['Memory', '256 MB'],
+      ['Storage', '16, 32 or 64 GB'],
+      ['Display', '9.7-inch IPS, 1024 x 768, multi-touch'],
+      ['Pixel density', '132 ppi'],
+      ['Shipped with', 'iPhone OS 3.2 (up to iOS 5.1.1)'],
+      ['This model', 'Wi-Fi (A1219)'],
+      ['Size', '242.8 x 189.7 x 13.4 mm'],
+      ['Weight', '680 g'],
+      ['Height', '243 mm'],
+    ],
+    didYouKnow: [
+      "The iPad was the first device with Apple's A4 chip. The iPhone 4 used the same chip a few months later.",
+      "The first iPad had no camera at all, front or back. FaceTime on an iPad had to wait for the iPad 2 in 2011.",
+      "Its 1024 x 768 screen has a 4:3 shape, like an older TV or a printed page, rather than the wider shape of a phone or laptop.",
+    ],
+    legacy: "The iPad turned the tablet from a niche product into an everyday computer for reading, watching and browsing, and its iOS later split off as iPadOS.",
+    sources: [
+      { title: 'Apple Newsroom: Apple Launches iPad', url: 'https://www.apple.com/newsroom/2010/01/27Apple-Launches-iPad/' },
+      { title: 'Apple Newsroom: Apple Sells Over 300,000 iPads First Day', url: 'https://www.apple.com/newsroom/2010/04/05Apple-Sells-Over-300-000-iPads-First-Day/' },
+      { title: 'Wikipedia: iPad (1st generation)', url: 'https://en.wikipedia.org/wiki/IPad_(1st_generation)' },
+    ],
+  },
   'apple-i': {
     maker: 'Apple Computer Co.',
     released: 'July 1976',
     tagline: 'A bare circuit board that started a company.',
-    facts: [
-      ['Processor', '1 MHz MOS 6502'],
-      ['Memory', '4 KB, expandable to 8 KB'],
-      ['Launch price', 'US$666.66'],
-      ['Built', 'About 200'],
-    ],
     story: [
       "In 1975 hobbyists built their own computers from kits and swapped ideas at the Homebrew Computer Club in California. Steve Wozniak, an engineer at Hewlett-Packard, designed a small machine for himself and showed it there. Steve Jobs saw that other people might want one too.",
       "The Apple I was a single board you plugged into a TV and a keyboard, with no case. Unlike most kits, it came already assembled. It used the cheap 6502 chip and showed text on an ordinary television. A local computer shop, the Byte Shop, ordered 50, but only fully assembled. This is the board with a keyboard, monitor and cassette player.",
@@ -353,16 +392,41 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Low End Mac: Apple 1, Apple\'s first and rarest computer', url: 'https://lowendmac.com/2015/apple-1-apples-first-and-rarest-computer/' },
     ],
   },
+  'xerox-alto': {
+    maker: 'Xerox PARC',
+    released: 'March 1973',
+    tagline: 'The desk-sized computer that showed what a personal computer could be.',
+    story: [
+      "In 1973 a small team at Xerox's Palo Alto Research Center, led by Chuck Thacker with Butler Lampson, Alan Kay and others, built a computer meant for one person. It sat under a desk, and its tall screen showed a full page of text and pictures, drawn dot by dot.",
+      "The Alto had a mouse, a bit-mapped display, a keyboard with a keyset for chords and a network connection, Ethernet, which PARC invented at the same time. On it people tried windows, menus, icons, laser printing and the first WYSIWYG word processor, Bravo.",
+      "About 2,000 were built, mostly for use inside Xerox and for universities. It was never sold as a product, but visitors to PARC, Steve Jobs among them in 1979, saw it, and its ideas shaped the Xerox Star, the Apple Lisa and Macintosh, and Microsoft Windows.",
+    ],
+    specs: [
+      ['Processor', 'Microcoded CPU built from TTL chips (74181 ALUs), 16-bit'],
+      ['Microcycle', '170 ns (5.88 MHz)'],
+      ['Memory', '128 KB, up to 512 KB'],
+      ['Display', '608 x 808 pixels, 1 bit, portrait, 60 Hz'],
+      ['Storage', '2.5 MB removable cartridge'],
+      ['Network', 'Ethernet, 2.94 Mbit/s'],
+      ['Input', 'Keyboard, keyset, three-button mouse'],
+      ['Software', 'Alto Executive, Bravo, Smalltalk, BCPL'],
+      ['This exhibit runs', 'ContrAlto emulator, Bravo X disk'],
+    ],
+    didYouKnow: [
+      "The Alto's mouse had three buttons, and its keyset of five keys let you type chords with one hand.",
+      "Bravo, written by Butler Lampson and Charles Simonyi, showed text on screen as it would print, years before most people had seen that.",
+      "The Alto's display is a portrait page, 608 pixels wide and 808 tall, not a landscape one.",
+    ],
+    legacy: "The Alto never reached the market, but nearly everything about the way we use computers today was tried on it first: a mouse, windows on a bit-mapped screen, networked machines and a printer that draws pages. Its ideas travelled with the people who left PARC.",
+    sources: [
+      { title: 'Wikipedia: Xerox Alto', url: 'https://en.wikipedia.org/wiki/Xerox_Alto' },
+      { title: 'ContrAlto, the Alto emulator (Living Computer Museum)', url: 'https://github.com/livingcomputermuseum/ContrAlto' },
+    ],
+  },
   'apple-ii': {
     maker: 'Apple Computer',
     released: 'June 1977',
     tagline: 'The first computer many people could just plug in.',
-    facts: [
-      ['Processor', '1 MHz MOS 6502'],
-      ['Memory', '4 KB, up to 48 KB'],
-      ['Launch price', 'US$1,298 (4 KB)'],
-      ['Graphics', 'Color, 280 x 192 high-res'],
-    ],
     story: [
       "In 1977 home computers were still mostly kits or machines for hobbyists to solder and program. Steve Wozniak had designed the Apple I for fun. He now began a computer that could sit on a desk and be used straight from the box, and Steve Jobs pushed for a finished, good-looking case.",
       "The Apple II came in a molded plastic case with a keyboard, color graphics, sound and BASIC built in. Eight expansion slots let owners add cards for printers, disks and more. Disk drives followed in 1978. The original had Integer BASIC; later models added Applesoft BASIC, written by Microsoft, which runs here.",
@@ -399,12 +463,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Nintendo',
     released: 'April 1989',
     tagline: 'Four shades of green and a battery that lasted.',
-    facts: [
-      ['Processor', '4.19 MHz Sharp LR35902'],
-      ['Memory', '8 KB RAM'],
-      ['Display', '160 x 144, four shades'],
-      ['Sold', '~119 million (with Color)'],
-    ],
     story: [
       "Portable games in the 1980s were mostly single-game gadgets. Nintendo's Gunpei Yokoi, who led the Game Boy's design team, had made hits from simple, cheap technology, and wanted a handheld with changeable cartridges. It would have to be light, tough, easy to afford and run for hours on a few batteries.",
       "The Game Boy had a small, grayscale-green screen that needed no backlight, which saved power. It ran for many hours on four AA batteries and fit in a bag or a big pocket. It launched in Japan in April 1989 and in North America that July. This one is on display only.",
@@ -434,16 +492,73 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'ComputerBase: Nintendo Game Boy', url: 'https://www.computerbase.de/2020-01/nintendo-game-boy/' },
     ],
   },
+  'gameboy-color': {
+    maker: 'Nintendo',
+    released: 'October 1998',
+    tagline: 'The Game Boy, now in color, and still playing the old games.',
+    story: [
+      "By 1998 the Game Boy was nearly ten years old and rivals had color screens. Nintendo kept the same size, price and battery life and answered with the Game Boy Color: the same machine with a faster processor, more memory and a color display. It went on sale in Japan in October 1998 and in North America that November.",
+      "It could play every older Game Boy game, showing them in a few tinted colors. New games made for it used a full palette and would not run on the old model. Pokemon Gold and Silver, released in 1999 and 2000, were its biggest hits. This one is on display only.",
+      "It ran on two AA batteries for about ten hours and fit in a pocket. The Game Boy Advance replaced it in 2001, but the Color's games kept selling, and its cartridge slot let owners keep every earlier game.",
+    ],
+    specs: [
+      ['Processor', 'Sharp LR35902, 4.19 or 8.38 MHz'],
+      ['Memory', '32 KB work RAM, 16 KB video'],
+      ['Display', 'Reflective color LCD, 160 x 144'],
+      ['Colors', '32,768 available, 56 on screen at once'],
+      ['Sound', 'Four channels, stereo headphones'],
+      ['Power', '2 x AA batteries'],
+      ['Battery life', 'About 10 hours'],
+      ['Media', 'Plug-in game cartridge'],
+      ['Link', 'Cable and infrared port'],
+      ['Size', '75 x 133 x 27 mm'],
+    ],
+    didYouKnow: [
+      "Cartridges made only for the Color are shaped so they will not fit the original Game Boy, which could not show their colors.",
+      "Older games get a built-in palette picked by the Color's firmware, and you can choose another by holding buttons at startup.",
+      "Besides the cable, the Color had an infrared port for swapping data between two machines.",
+    ],
+    legacy: "The Game Boy Color kept the Game Boy family going until the Advance arrived and showed that a handheld could add color without giving up compatibility or battery life.",
+    sources: [
+      { title: 'Wikipedia: Game Boy Color', url: 'https://en.wikipedia.org/wiki/Game_Boy_Color' },
+      { title: 'Nintendo IR: Dedicated video game sales units', url: 'https://www.nintendo.co.jp/ir/en/finance/hard_soft/index.html' },
+    ],
+  },
+  'nintendo-nes': {
+    maker: 'Nintendo',
+    released: 'October 1985 (North America)',
+    tagline: 'The grey box that brought home video games back.',
+    story: [
+      "Nintendo launched the Family Computer, or Famicom, in Japan in July 1983. It was a small red and white console with its two controllers wired in.",
+      "For North America, Nintendo redesigned it as the Nintendo Entertainment System. The video game market there had crashed in 1983, so this model, the NES-001, was styled more like a video recorder than a toy: the cartridge slides in through a front flap and is pushed down to lock in place. It went on sale in North America in 1985.",
+      "In 1993 Nintendo released a smaller, cheaper top-loading model, the NES-101. The emulator here is Nestopia; the game is your own cartridge image.",
+    ],
+    specs: [
+      ['Processor', 'Ricoh 2A03 (6502 core), 1.79 MHz'],
+      ['Memory', '2 KB RAM'],
+      ['Graphics', 'Ricoh 2C02 PPU'],
+      ['Resolution', '256 x 240'],
+      ['Colours', '54 usable, of a 64-entry palette'],
+      ['Sound', 'Built into the 2A03: 2 pulse, triangle, noise, sample channel'],
+      ['Media', 'Cartridge'],
+      ['Ports', '2 controller ports'],
+      ['This exhibit runs', 'The Nestopia emulator'],
+    ],
+    didYouKnow: [
+      "The 2A03 has a 6502 core with its decimal mode switched off, and the console's sound generator on the same chip.",
+      "The Famicom came out in Japan two years before the NES reached North America.",
+    ],
+    legacy: "The NES revived home video games in North America after the 1983 crash, and set the pattern of a console maker that controls which games are released for its system.",
+    sources: [
+      { title: 'Wikipedia: Nintendo Entertainment System', url: 'https://en.wikipedia.org/wiki/Nintendo_Entertainment_System' },
+      { title: 'NESdev Wiki: CPU', url: 'https://www.nesdev.org/wiki/CPU' },
+      { title: 'NESdev Wiki: PPU palettes', url: 'https://www.nesdev.org/wiki/PPU_palettes' },
+    ],
+  },
   gamecube: {
     maker: 'Nintendo',
     released: 'September 2001',
     tagline: 'A purple lunchbox with a handle and mini discs.',
-    facts: [
-      ['Processor', '485 MHz IBM Gekko'],
-      ['Memory', '24 MB main RAM'],
-      ['Launch price', 'US$199 (North America)'],
-      ['Sold', 'About 21.7 million'],
-    ],
     story: [
       "Nintendo's Nintendo 64 had stayed with cartridges while rivals moved to discs, and it came second to the PlayStation. For its next console, Nintendo wanted games that were easy to make, fast to load and quick to pick up, with a console that was small and cheap enough to be a safe bet.",
       "The GameCube was a small cube with a carrying handle. It played 8 cm discs that held about 1.5 GB, and its graphics chip came from ArtX, a company later bought by ATI. It had four controller ports and could link to a Game Boy Advance. It launched in Japan in September 2001. The emulator here is Dolphin.",
@@ -478,12 +593,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Sega',
     released: 'November 1998',
     tagline: 'The console that went online and left too early.',
-    facts: [
-      ['Processor', '200 MHz Hitachi SH-4'],
-      ['Memory', '16 MB RAM, 8 MB video'],
-      ['Launch price', 'About 29,000 yen (Japan)'],
-      ['Sold', 'About 9.13 million'],
-    ],
     story: [
       "Sega's Saturn had lost ground to the PlayStation, and the company needed a quick comeback. It chose a new design that was quicker to program and built for 3D games, and it aimed to be first with the next generation of consoles, before Sony or Nintendo.",
       "The Dreamcast launched in Japan on 27 November 1998 with a custom 200 MHz Hitachi processor, a PowerVR2 graphics chip and a built-in modem for play over the Internet. Its removable memory card, the VMU, had a tiny screen of its own. The disc here runs Sonic Adventure 2.",
@@ -500,7 +609,7 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       ['Networking', 'Built-in modem'],
       ['Memory card', 'VMU with small LCD'],
       ['Units sold', 'About 9.13 million'],
-      ['This exhibit runs', 'Sonic Adventure 2'],
+      ['This exhibit runs', 'Flycast (test pattern, no disc)'],
     ],
     didYouKnow: [
       "The Dreamcast is often called the first console with a built-in modem, and online play was planned from the start.",
@@ -518,12 +627,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Sony Computer Entertainment',
     released: 'December 2004',
     tagline: 'A PlayStation you could slip in a bag.',
-    facts: [
-      ['Processor', '333 MHz MIPS-based'],
-      ['Memory', '32 MB (PSP-1000)'],
-      ['Launch price', '19,800 yen (Japan)'],
-      ['Sold', 'About 80 million'],
-    ],
     story: [
       "Nintendo had owned handheld gaming since the Game Boy, and its rivals had mostly failed to dent it. Sony, after the success of the PlayStation, wanted to try. It aimed to bring console-quality 3D games, plus music and movies, to a portable machine with a big, bright screen.",
       "The PlayStation Portable had a wide 4.3-inch screen and a 333 MHz processor, although Sony capped it lower for games at first. Discs came on UMD, a small optical format. It also played music and video and could go online over Wi-Fi. It launched in Japan on 12 December 2004. Homebrew software runs here.",
@@ -557,12 +660,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Apple Computer',
     released: 'January 1984',
     tagline: 'The mouse-driven computer that came too early.',
-    facts: [
-      ['Processor', '5 MHz Motorola 68000'],
-      ['Memory', '512 KB, up to 2 MB'],
-      ['Display', '12-inch, 720 x 364'],
-      ['Lisa 2 price', 'US$3,495 to 5,495'],
-    ],
     story: [
       "In the early 1980s computers were still driven by typed commands. Apple saw a research machine at Xerox PARC that used windows, icons and a mouse. It began its own business computer built around those ideas, called Lisa, and announced it in January 1983 at US$9,995. It began shipping that June.",
       "Lisa was slow and expensive and did not sell well. In January 1984 Apple brought out the Lisa 2, cheaper and with a 3.5-inch floppy drive from the new Macintosh, plus an optional internal hard drive. It kept the windows and mouse. It was renamed Macintosh XL in 1985. This one is on display only.",
@@ -598,12 +695,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'NeXT Computer',
     released: 'September 1990',
     tagline: 'Steve Jobs\'s black cube, and the web\'s first home.',
-    facts: [
-      ['Processor', '25 MHz Motorola 68040'],
-      ['Display', '17-inch, 1120 x 832'],
-      ['Software', 'NeXTStep'],
-      ['Launch price', 'US$9,995'],
-    ],
     story: [
       "After leaving Apple in 1985, Steve Jobs started NeXT to build a powerful computer for universities and researchers. The first NeXT Computer was unveiled in October 1988, at US$6,500 for universities, as a black magnesium cube with a large gray-scale screen and a programmable sound chip.",
       "This is its successor, the NeXTcube of September 1990. It used a faster 68040 processor, a hard disk in place of the optical drive, and ran NeXTStep, an operating system with a polished interface and tools for building programs quickly. The 17-inch MegaPixel Display showed 1120 x 832 pixels. The emulator here runs NeXTStep 2.2.",
@@ -639,12 +730,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Commodore',
     released: 'August 1982',
     tagline: 'The best-selling single computer model ever.',
-    facts: [
-      ['Processor', '1 MHz MOS 6510'],
-      ['Memory', '64 KB RAM'],
-      ['Launch price', 'US$595'],
-      ['Sold', '12.5 to 17 million (est.)'],
-    ],
     story: [
       "Commodore's boss Jack Tramiel wanted a computer for everyone, not just hobbyists. The company already owned MOS Technology, which made chips, so it could build its own and keep costs down. The C64 followed the VIC-20 and was shown to the public in January 1982.",
       "The C64 had 64 KB of memory, color graphics with sprites and a sound chip, the SID, that musicians loved. It plugged into a TV and had BASIC V2 built in, which is what runs here. Its aggressive price, reduced as the market grew, made it affordable for many families.",
@@ -679,12 +764,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Commodore Business Machines',
     released: 'October 1977',
     tagline: 'A whole computer in one case, cassette deck included.',
-    facts: [
-      ['Processor', '1 MHz MOS 6502'],
-      ['Memory', '4 KB or 8 KB'],
-      ['Launch price', 'US$795'],
-      ['Display', 'Built-in 9-inch, 40 x 25'],
-    ],
     story: [
       "In 1977 Commodore made calculators and had bought the chip maker MOS Technology in 1976. MOS engineer Chuck Peddle, who had worked on the 6502, pushed Commodore towards computers. He wanted a complete, ready-to-use computer, not a kit. The PET was announced at the January 1977 Consumer Electronics Show.",
       "The PET 2001 put a keyboard, a 9-inch screen and a cassette recorder into one metal case. It had BASIC built in, so you could turn it on and start programming. The small keys were awkward to type on. It cost US$795 at launch, and an 8 KB model followed.",
@@ -720,12 +799,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'IBM',
     released: 'August 1981',
     tagline: 'The box every PC since has been measured against.',
-    facts: [
-      ['Processor', '4.77 MHz Intel 8088'],
-      ['Memory', '16 KB, up to 256 KB'],
-      ['Launch price', 'US$1,565 and up'],
-      ['Display', 'Green monochrome text'],
-    ],
     story: [
       "By 1980 small computers from Apple, Commodore and Tandy were selling fast, and businesses were buying them. IBM, then known for huge mainframes, decided to join in. A small team in Boca Raton, Florida, built the machine in about a year by using parts from other companies instead of designing everything itself.",
       "The IBM Personal Computer used an Intel 8088 chip and an operating system from Microsoft, and it had expansion slots anyone could build cards for. It could hold a keyboard and a monitor that showed sharp green text. This one starts in ROM Cassette BASIC, with no disk, as the earliest PCs could.",
@@ -757,16 +830,42 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'National CIO Review: Birth of the IBM PC', url: 'https://nationalcioreview.com/articles-insights/tech-time-travel/tech-time-travel-the-birth-of-the-ibm-pc/' },
     ],
   },
+  'sgi-indigo2': {
+    maker: 'Silicon Graphics',
+    released: '1993 (Indigo2 XL)',
+    tagline: 'A desktop workstation built for 3D graphics.',
+    story: [
+      "Silicon Graphics made computers for 3D graphics. The Indigo2 followed the smaller Indigo as its desktop workstation: a low, wide teal case, about 18.5 inches square and 5 inches high, with a big monitor standing on top.",
+      "It used MIPS processors and ran IRIX, SGI's version of Unix. Buyers picked the graphics to suit the job: the XL with Newport graphics came out in the third quarter of 1993 at US$18,000, the XZ that August at US$25,500, and later the IMPACT family. Indigo2s were used for 3D graphics, animation and film work, and engineering design (CAD).",
+      "This one is an Indigo2 XL with an R4400, run by the IRIS emulator. It needs SGI's boot PROM and an IRIX disk, which are not shipped: without them it switches on, but says it could not start.",
+    ],
+    specs: [
+      ['Board', 'IP22'],
+      ['Processor', 'MIPS R4000 or R4400 (100 to 250 MHz), or R4600; this one an R4400'],
+      ['Graphics', 'XL (Newport), XZ, Elan, Extreme; later IMPACT'],
+      ['Picture', '1280 x 1024 on a 21-inch CRT'],
+      ['Operating system', 'IRIX'],
+      ['Case', '18.5 x 18.5 x 5 in (470 x 470 x 127 mm)'],
+      ['Code name', 'Fullhouse'],
+      ['Sold', '1992 to 1997'],
+      ['Launch price', 'US$18,000 (XL), US$25,500 (XZ)'],
+      ['This exhibit runs', 'IRIS emulator; needs your own PROM and IRIX disk'],
+    ],
+    didYouKnow: [
+      "SGI's code name for the Indigo2 was Fullhouse.",
+      "The same hardware was also sold as a server, the Challenge M.",
+      "Its last version, the IMPACT10000, used the MIPS R10000 processor.",
+    ],
+    legacy: "The Indigo2 was replaced by the SGI Octane.",
+    sources: [
+      { title: 'Wikipedia: SGI Indigo2', url: 'https://en.wikipedia.org/wiki/SGI_Indigo%C2%B2_and_Challenge_M' },
+      { title: 'IRIS, the SGI Indigo2 emulator (techomancer)', url: 'https://github.com/techomancer/iris' },
+    ],
+  },
   'compaq-deskpro-386': {
     maker: 'Compaq',
     released: 'September 1986',
     tagline: 'The first PC with a 386, ahead of IBM.',
-    facts: [
-      ['Processor', '16 MHz Intel 80386'],
-      ['Memory', '1 MB (Model 40)'],
-      ['Launch price', 'US$6,499 (Model 40)'],
-      ['Storage', '40 MB hard drive'],
-    ],
     story: [
       "Since the early 1980s IBM had set the rules for PCs, and others followed. Compaq, a Houston company founded in 1982, had made its name with compatible machines that matched IBM's. When Intel brought out the 80386 chip, a business wanting more power could expect IBM to lead. Compaq decided not to wait.",
       "The Deskpro 386 was announced on 9 September 1986, the first PC built around the 32-bit 80386. It ran at 16 MHz and ran existing DOS software. The entry model cost US$6,499 with 1 MB of memory and a 40 MB drive. This one starts with no disk.",
@@ -797,16 +896,69 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'DFarq: Compaq Deskpro 386', url: 'https://dfarq.homeip.net/compaq-deskpro-386/' },
     ],
   },
+  'intellec-8': {
+    maker: 'Intel',
+    released: '1974 (Mod 80)',
+    tagline: 'The box CP/M was born on.',
+    story: [
+      "Intel sold the microprocessor, but engineers needed somewhere to write and test programs for it. The Intellec 8 was Intel's answer: a table-top development system with the processor, memory, a front panel of lights and switches, and a socket for programming PROM chips. The first version used the 8008; the Mod 80 used the new 8080.",
+      "Gary Kildall, who wrote the PL/M language for Intel, had an Intellec 8 to work on. In 1974 he added a floppy disk drive and wrote a small disk operating system for it in PL/M: CP/M, the Control Program for Microcomputers.",
+      "This one runs an early CP/M compiled from the surviving PL/M source, on an emulated 8080. Turn the key to switch it on. It prints on the Teletype at ten characters a second. Type on your keyboard or click the Teletype's keys: try DIRECT *.* to list the disk. The 33 has only capital letters.",
+    ],
+    specs: [
+      ['Processor', 'Intel 8080 (Mod 80); 8008 in the Mod 8'],
+      ['Clock', '2 MHz'],
+      ['Memory', 'Static RAM cards; this setup has 64 KB for CP/M'],
+      ['Front panel', 'Lights and paddle switches for address, data and control'],
+      ['PROM programmer', 'Socket on the front panel for 1702A PROMs'],
+      ['Console', 'Teletype Model 33 ASR, 110 baud'],
+      ['Size', '435 x 311 x 178 mm'],
+      ['Weight', '13.6 kg (30 lb)'],
+    ],
+    didYouKnow: [
+      "The Teletype Model 33 prints ten characters a second, so a long directory listing takes a while. Early programmers worked at that pace.",
+      "The 33 has no lower case: its type cylinder carries 64 characters, capitals only.",
+      "CP/M went on to run on thousands of 8080 and Z80 machines, and MS-DOS borrowed much of its design.",
+    ],
+    legacy: "CP/M, first written on an Intellec 8, became the standard operating system for 8-bit microcomputers before the IBM PC.",
+    sources: [
+      { title: 'Wikipedia: Intellec', url: 'https://en.wikipedia.org/wiki/Intellec' },
+      { title: 'Wikipedia: CP/M', url: 'https://en.wikipedia.org/wiki/CP/M' },
+    ],
+  },
+  'pdp-7': {
+    maker: 'Digital Equipment Corporation',
+    released: '1965',
+    tagline: 'The spare machine Unix was written on.',
+    story: [
+      "The PDP-7 was DEC's 18-bit minicomputer of 1965: a row of cabinets full of transistor cards, with a front panel of lamps and switches and a curved table for the operator. It cost about $72,000.",
+      "In 1969 Ken Thompson found a little-used PDP-7 at Bell Labs. Working in assembler and typing at a Teletype Model 33, he wrote a file system, a shell, an editor and an assembler for it. That system became Unix.",
+      "This one runs that first Unix, rebuilt from the surviving printed listings, on an emulated PDP-7. Flip the POWER toggle on the console, then type on your keyboard or click the Teletype's keys. Log in as KEN, password KEN, and try LS. Esc gives your keyboard back.",
+    ],
+    specs: [
+      ['Word length', '18 bits'],
+      ['Memory', 'Core, 4K words as standard, up to 32K words'],
+      ['Memory cycle', '1.75 microseconds'],
+      ['Console', 'Teletype Model 33 ASR, 110 baud'],
+      ['Size', '1,568 x 845 x 1,756 mm (cabinet)'],
+      ['Price', 'About $72,000 (1965)'],
+    ],
+    didYouKnow: [
+      "The 33 has no lower case. Unix v0 folds the capitals it types to lower case, so typing LS runs ls.",
+      "In the login prompt, # erases a character and @ erases the line.",
+      "The listings that survived were rescanned and brought back to life in 2016 by the PDP-7 Unix project.",
+    ],
+    legacy: "Unix, begun on this machine, was rewritten in C on the PDP-11 and became the ancestor of Linux, macOS and iOS.",
+    sources: [
+      { title: 'Wikipedia: PDP-7', url: 'https://en.wikipedia.org/wiki/PDP-7' },
+      { title: 'Wikipedia: History of Unix', url: 'https://en.wikipedia.org/wiki/History_of_Unix' },
+      { title: 'pdp7-unix on GitHub', url: 'https://github.com/DoctorWkt/pdp7-unix' },
+    ],
+  },
   'altair-8800': {
     maker: 'MITS',
     released: 'January 1975',
     tagline: 'The kit that kicked off the personal computer.',
-    facts: [
-      ['Processor', 'Intel 8080'],
-      ['Memory', '256 bytes standard'],
-      ['Kit price', 'About US$400'],
-      ['Input', 'Front-panel switches'],
-    ],
     story: [
       "In the early 1970s a computer meant a room-sized machine. Hobbyists, though, wanted one of their own, and the new microprocessor chips made it possible. A small electronics company in Albuquerque, MITS, bet on a kit built around the Intel 8080 and put it in front of readers of a hobby magazine.",
       "Popular Electronics put the Altair 8800 on its cover in January 1975. It came as a kit with a metal case, a front panel of switches and lights, and 256 bytes of memory. You loaded a program by flipping switches. Its expansion slots let others sell cards for it. This one is on display only.",
@@ -840,12 +992,6 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     maker: 'Tandy / Radio Shack',
     released: 'August 1977',
     tagline: 'A computer you could buy at the mall.',
-    facts: [
-      ['Processor', '1.77 MHz Zilog Z80'],
-      ['Memory', '4 KB RAM'],
-      ['Launch price', 'US$599.95 with monitor'],
-      ['Language', 'Level I BASIC (4 KB)'],
-    ],
     story: [
       "In 1977 buying a computer meant ordering a kit or visiting a specialist shop. Radio Shack, a nationwide chain of electronics stores, had an idea: sell a computer next to the batteries and radios. Its engineer Steve Leininger designed one around a cheap Z80 chip.",
       "The TRS-80 Model I came as a keyboard with the computer inside, plus a monitor and a cassette recorder. It had BASIC built in and cost US$599.95. Radio Shack expected to sell a few thousand a year, but sales went well beyond that. This one is on display only.",
@@ -876,16 +1022,46 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Westport Tech Museum: TRS-80 released', url: 'https://www.westporttechmuseum.com/blogs/techtastic/today-in-computer-history-august-3rd-1977-the-radio-shack-trs-80-was-released-for-sale' },
     ],
   },
+  'bbc-micro-model-b': {
+    maker: 'Acorn Computers',
+    released: 'December 1981',
+    tagline: 'The computer that taught Britain to program.',
+    story: [
+      "In 1981 the BBC started its Computer Literacy Project: TV series, books and courses to show the public what a microcomputer could do. It wanted one machine to go with them, and picked a design from Acorn Computers of Cambridge, sold under the BBC's name as the BBC Microcomputer.",
+      "The Model B had 32 KB of memory, eight screen modes including a teletext mode that fitted a page of text in 1 KB, three-voice sound and more sockets than most rivals: a disc interface, Econet networking, a user port, a 1 MHz bus and the Tube for a second processor. Its BBC BASIC was fast and structured, with a built-in assembler.",
+      "It became the computer of British schools through the 1980s. The machine here has an early keyboard and fascia, MOS 1.20 and BASIC II, and a Cumana twin 5.25-inch disc drive beside it, read through Acorn's Disc Filing System.",
+    ],
+    specs: [
+      ['Processor', '6502A, 2 MHz'],
+      ['Memory', '32 KB RAM'],
+      ['ROM', 'MOS 1.20, BBC BASIC II, Acorn DFS'],
+      ['Video', '6845 CRT controller, SAA5050 teletext chip'],
+      ['Screen modes', '8 (modes 0 to 7)'],
+      ['Sound', 'SN76489: three tones plus noise'],
+      ['Interfaces', 'Disc, Econet, user port, 1 MHz bus, Tube, RS423, cassette, analogue, printer'],
+      ['Video out', 'RGB, composite video, UHF to a TV'],
+      ['Storage', 'Cassette, or 5.25-inch discs (here a Cumana twin drive)'],
+      ['Introduced', 'December 1981'],
+      ['Launch price', '335 pounds (UK)'],
+      ['This exhibit runs', 'BBC BASIC II with DFS 1.2'],
+    ],
+    didYouKnow: [
+      "Mode 7, the teletext mode, draws its text with a dedicated chip, the SAA5050, the same family used in teletext TV sets, so a full screen of coloured text takes just 1 KB of memory.",
+      "The Tube let a second processor do the computing while the BBC Micro handled the keyboard, screen and discs.",
+      "Acorn's own designers, Steve Furber and Sophie Wilson, later designed the ARM processor, first built into Acorn's next computers.",
+    ],
+    legacy: "The BBC Micro put programming into British classrooms for a decade. The team behind it went on to design the ARM processor, now in most of the world's phones.",
+    sources: [
+      { title: 'Wikipedia: BBC Micro', url: 'https://en.wikipedia.org/wiki/BBC_Micro' },
+      { title: 'Computing History: Acorn BBC Micro Model B', url: 'https://www.computinghistory.org.uk/det/182/acorn-bbc-micro-model-b' },
+      { title: 'BBC Microcomputer Service Manual', url: 'https://acorn.huininga.nl/pub/unsorted/manuals/BBC%20Microcomputer%20Service%20Manual-HTML/BBCServiceManual.html' },
+      { title: 'Science Museum Group: BBC B micro computer', url: 'https://collection.sciencemuseumgroup.org.uk/objects/co8414730/bbc-b-micro-computer' },
+    ],
+  },
   a3010: {
     maker: 'Acorn Computers',
     released: 'September 1992',
     tagline: 'A home computer with the chip now in your phone.',
-    facts: [
-      ['Processor', '12 MHz ARM250'],
-      ['Memory', '1 MB'],
-      ['Launch price', 'About 499 pounds (UK)'],
-      ['Software', 'RISC OS in ROM'],
-    ],
     story: [
       "Acorn made the BBC Micro, used in many British schools. In the 1980s it wanted a faster successor, and found that no existing chip was fast and simple enough. So its engineers designed their own processor, the ARM, and built the Archimedes range around it in 1987.",
       "The A3010 was the Archimedes made for the home: a one-piece computer with a built-in keyboard, a TV output and joystick ports, at about 499 pounds. Its operating system, RISC OS, sat in ROM and started in seconds. The version here runs RISC OS 3.11 on a Sony monitor.",
@@ -918,58 +1094,43 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Acorn Computers', url: 'https://en.wikipedia.org/wiki/Acorn_Computers' },
     ],
   },
-  'pc-tower': {
-    maker: 'Various (generic clone)',
-    released: 'Typical of 1995-97',
-    tagline: 'The beige box that brought Windows 95 home.',
-    facts: [
-      ['Processor', 'Pentium, 100-166 MHz'],
-      ['Memory', '16 MB (typical)'],
-      ['Storage', '1 GB or so (typical)'],
-      ['Software', 'Windows 95'],
-    ],
+  'custom-pc': {
+    maker: 'You (from standard parts)',
+    released: 'Parts of 1993-99',
+    tagline: 'Pick a board, a CPU and the rest, then switch it on.',
     story: [
-      "Before 1995 most PCs ran DOS, with Windows 3.1 on top, and you often had to type commands to get anything done. Dozens of makers, from big names to local shops, built near-identical beige PCs from the same standard parts, so a home buyer could choose a clone of almost any brand.",
-      "Windows 95 launched on 24 August 1995. It added the Start button and taskbar, long file names and easier setup of new hardware, and it ran on almost any machine of the day. A typical PC of the time had a Pentium chip, 16 MB of memory, a CD-ROM drive and a modem. This one is not a specific brand.",
-      "Microsoft said 40 million copies had shipped worldwide by its first anniversary, many of them pre-installed on new PCs. That made the beige tower with a CRT monitor the typical home computer of the late 1990s, the machine on which many people first used the Web.",
+      "By the mid-1990s a PC was a set of standard parts: a motherboard, a processor, memory sticks, cards for video and sound, and drives, all held in a case. Shops and hobbyists bought them from many makers and screwed them together.",
+      "Here you do the same. Pick a monitor and a case, take the case cover off, then choose each part. Parts that don't fit are greyed out with the reason, much as a socket or slot would refuse them.",
+      "Switch it on and the PC runs in 86Box with exactly the parts you picked, from the BIOS screen onwards. Change a part and restart to try it.",
     ],
     specs: [
-      ['Maker', 'Many (generic clone)'],
-      ['Processor', 'Pentium, 100-166 MHz (typical)'],
-      ['Memory', '8-32 MB; 16 MB common (typical)'],
-      ['Storage', '1-2 GB hard drive (typical)'],
-      ['Floppy', '3.5-inch, 1.44 MB'],
-      ['Optical', 'CD-ROM, 4x to 8x (typical)'],
-      ['Modem', '28.8 or 33.6 kbps (typical)'],
-      ['Display', 'CRT monitor, SVGA (typical)'],
-      ['Case', 'Beige tower'],
-      ['Windows 95 minimum', '386DX, 4 MB RAM'],
-      ['This exhibit runs', 'Windows 95'],
+      ['Cases', 'Baby AT tower, ATX tower'],
+      ['Boards', '486 to Celeron-era boards from ASUS, MSI and Acer'],
+      ['Processor', 'Intel 486 to Celeron (by board socket)'],
+      ['Memory', '72-pin SIMMs or 168-pin DIMMs'],
+      ['Video', 'VLB, PCI and AGP cards'],
+      ['Storage', 'IDE hard disk, CD-ROM, 3.5-inch floppy'],
+      ['Monitor', 'Elonex CRT, Dell M780, Arvent LX-15T LCD or Panasonic CRT TV'],
+      ['This exhibit runs', '86Box, set up from your parts'],
     ],
     didYouKnow: [
-      "Windows 95's minimum was a 386DX with 4 MB of memory, but Microsoft recommended a 486 with 8 MB.",
-      "A clean install of Windows 95 needed roughly 50 to 55 MB of disk space, an upgrade 35 to 40 MB.",
-      "One million copies shipped worldwide in the first four days, backed by an advertising campaign that reportedly cost US$200 million.",
+      "Baby AT boards are a smaller version of the board in IBM's 1984 PC/AT, so they fit almost any AT-style case.",
+      "Intel published the ATX standard in 1995. It moved the ports to a panel on the board and let software switch the PC off.",
     ],
-    legacy: "The generic beige PC running Windows 95 made home computing and the Internet an everyday thing. Its Start menu and taskbar still shape how Windows looks.",
+    legacy: "Building your own PC from standard parts is still common today, and the ATX layout from 1995 is still the basis of most desktop cases.",
     sources: [
-      { title: 'Microsoft KB Q138349: Windows 95 Installation Requirements (archive)', url: 'https://infania.net/misc/kbarchive/kb/138/Q138349/index.html' },
-      { title: 'Microsoft News: One-year anniversary of Windows 95 (1996)', url: 'https://news.microsoft.com/source/1996/08/21/one-year-anniversary-of-windows-95-to-be-celebrated/' },
-      { title: 'Wikipedia: Windows 95', url: 'https://en.wikipedia.org/wiki/Windows_95' },
+      { title: 'Wikipedia: IBM PC compatible', url: 'https://en.wikipedia.org/wiki/IBM_PC_compatible' },
+      { title: 'Wikipedia: ATX', url: 'https://en.wikipedia.org/wiki/ATX' },
+      { title: 'Wikipedia: AT (form factor)', url: 'https://en.wikipedia.org/wiki/AT_(form_factor)' },
+      { title: '86Box', url: 'https://86box.net/' },
     ],
   },
 
-  // ---- Intel processors (machines.ts: the 'intel' family). Shown at their real size, so their placards are small.
+  // ---- Intel processors (machines.ts: the 'intel' family). Shown at their real size.
   'intel-8088': {
     maker: 'Intel',
     released: 'July 1979 (8087: 1980)',
     tagline: 'The chip inside the first IBM PC, and its maths partner.',
-    facts: [
-      ['Data width', '16-bit inside, 8-bit bus'],
-      ['Clock', '5 MHz (4.77 in the IBM PC)'],
-      ['Transistors', '29,000 (8087: ~45,000)'],
-      ['Package', '40-pin DIP'],
-    ],
     story: [
       "The 8088 is a cut-down 8086: the same 16-bit processor inside, but talking to the rest of the computer over an 8-bit bus. That made it slower, but it let a machine use the cheaper 8-bit memory and support chips of the late 1970s.",
       "That saving is why IBM chose it for the IBM PC in 1981, where it ran at 4.77 MHz. The PC's success, and the clones that copied it, made the 8088's instruction set, x86, the standard for personal computers. The 8088 could address 1 MB of memory, which is where the PC's famous 640 KB limit came from.",
@@ -995,18 +1156,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Intel 8088', url: 'https://en.wikipedia.org/wiki/Intel_8088' },
       { title: 'Wikipedia: Intel 8087', url: 'https://en.wikipedia.org/wiki/Intel_8087' },
     ],
-    placard: { scale: 0.35 },
   },
   'intel-80186': {
     maker: 'Intel',
     released: '1982',
     tagline: 'A whole 8086 computer on one chip, built for machines, not PCs.',
-    facts: [
-      ['Data width', '16-bit'],
-      ['Clock', '6 and 8 MHz at launch'],
-      ['Transistors', 'About 55,000'],
-      ['Package', '68-pin PGA (shown)'],
-    ],
     story: [
       "The 80186 took an 8086 and built in the chips that usually surrounded it: a clock generator, an interrupt controller, timers, DMA channels and chip-select logic. A designer could build a working computer from far fewer parts.",
       "It was meant for embedded systems: printers, network cards, industrial controllers and the like. A few PCs used it, such as the Tandy 2000 and the RM Nimbus, but its built-in peripherals sat where the IBM PC's did not, so they were not fully PC-compatible.",
@@ -1028,18 +1182,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     sources: [
       { title: 'Wikipedia: Intel 80186', url: 'https://en.wikipedia.org/wiki/Intel_80186' },
     ],
-    placard: { scale: 0.26 },
   },
   'intel-80286': {
     maker: 'Intel',
     released: 'February 1982',
     tagline: 'The chip in the IBM PC/AT, and the start of protected mode.',
-    facts: [
-      ['Data width', '16-bit'],
-      ['Clock', '12 MHz (this one)'],
-      ['Transistors', 'About 134,000'],
-      ['Package', '68-lead PLCC'],
-    ],
     story: [
       "The 286 was Intel's next big step after the 8086. It ran the same programs several times faster, and it could address 16 MB of memory instead of 1 MB.",
       "It also brought protected mode, which keeps programs apart in memory so that one cannot crash another. But once switched on, protected mode could not be switched off without resetting the chip, and DOS programs could not run in it. Most people used their 286 as a very fast 8086.",
@@ -1064,18 +1211,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Intel 80286', url: 'https://en.wikipedia.org/wiki/Intel_80286' },
       { title: 'Wikipedia: IBM Personal Computer/AT', url: 'https://en.wikipedia.org/wiki/IBM_Personal_Computer/AT' },
     ],
-    placard: { scale: 0.26 },
   },
   'intel-i386': {
     maker: 'Intel',
     released: 'October 1985',
     tagline: 'Where the PC went 32-bit.',
-    facts: [
-      ['Data width', '32-bit'],
-      ['Clock', '12 and 16 MHz at launch'],
-      ['Transistors', '275,000'],
-      ['Package', '132-pin PGA'],
-    ],
     story: [
       "The 386 was the first 32-bit x86 processor. It could address 4 GB of memory and added paging, the hardware that lets an operating system give each program its own memory and swap it out to disk.",
       "Its virtual 8086 mode let it run several old DOS programs at once, each believing it had the machine to itself. Windows 3.0 in 386 enhanced mode used it to run DOS programs in windows.",
@@ -1101,18 +1241,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: i386', url: 'https://en.wikipedia.org/wiki/I386' },
       { title: 'Wikipedia: Compaq Deskpro 386', url: 'https://en.wikipedia.org/wiki/Compaq_Deskpro_386' },
     ],
-    placard: { scale: 0.35 },
   },
   'intel-486dx-50': {
     maker: 'Intel',
     released: 'June 1991',
     tagline: 'The fastest 486 bus there ever was, and the hardest to build for.',
-    facts: [
-      ['Clock', '50 MHz, bus at 50 MHz'],
-      ['Transistors', 'About 1.2 million'],
-      ['Cache', '8 KB on chip'],
-      ['Package', '168-pin PGA'],
-    ],
     story: [
       "The 486 put the processor, an 8 KB cache and a maths co-processor on one chip, and pipelined its instructions so that most simple ones finished in one clock cycle. Clock for clock it was about twice as fast as a 386.",
       "The DX-50 was the top of the original line, and unlike later 486s it ran its outside bus at the same 50 MHz as its core. That made it quick, but it made motherboards hard and expensive to build: at 50 MHz, the traces on the board acted like aerials.",
@@ -1135,18 +1268,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     sources: [
       { title: 'Wikipedia: i486', url: 'https://en.wikipedia.org/wiki/I486' },
     ],
-    placard: { scale: 0.35 },
   },
   'intel-486-dx2': {
     maker: 'Intel',
     released: 'March 1992',
     tagline: 'Twice the speed inside, on the same old board.',
-    facts: [
-      ['Clock', '50 or 66 MHz (2x the bus)'],
-      ['Transistors', 'About 1.2 million'],
-      ['Cache', '8 KB on chip'],
-      ['Package', '168-pin PGA'],
-    ],
     story: [
       "The DX2 ran its core at twice the speed of the motherboard. A DX2-66 worked on an ordinary 33 MHz board but computed at 66 MHz, using its on-chip cache to cover the slower memory.",
       "It was the trick that let PCs keep getting faster without every part of them having to keep up, and it worked. The DX2-66 became the standard fast PC of 1993 and 1994, the machine people wanted for Doom.",
@@ -1169,18 +1295,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     sources: [
       { title: 'Wikipedia: i486', url: 'https://en.wikipedia.org/wiki/I486' },
     ],
-    placard: { scale: 0.35 },
   },
   'intel-overdrive': {
     maker: 'Intel',
     released: '1992',
     tagline: 'A faster 486 you could fit yourself.',
-    facts: [
-      ['Clock', '66 MHz (2x a 33 MHz bus)'],
-      ['Core', '486DX2'],
-      ['Sold to', 'PC owners, in shops'],
-      ['Package', '168-pin PGA, heatsink'],
-    ],
     story: [
       "OverDrive processors were Intel's first chips sold straight to the public. Instead of buying a new PC, you could open your 486, take out the old processor (or use the empty upgrade socket many boards had) and press in an OverDrive.",
       "This one is a DX2 OverDrive: a clock-doubled 486 that turned a 33 MHz machine into a 66 MHz one. It came in a retail box with instructions and a tool for lifting the old chip out.",
@@ -1202,18 +1321,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Intel OverDrive processors', url: 'https://en.wikipedia.org/wiki/Intel_OverDrive_processors' },
       { title: 'Wikipedia: i486', url: 'https://en.wikipedia.org/wiki/I486' },
     ],
-    placard: { scale: 0.35 },
   },
   'intel-pentium': {
     maker: 'Intel',
     released: 'March 1993 (133 MHz: 1995)',
     tagline: 'Two instructions at once, and a name instead of a number.',
-    facts: [
-      ['Clock', '133 MHz (this one)'],
-      ['Transistors', 'About 3.3 million'],
-      ['Cache', '8 KB code + 8 KB data'],
-      ['Package', '296-pin ceramic SPGA'],
-    ],
     story: [
       "The Pentium was the fifth generation of x86, after the 486. It had two pipelines, so it could often run two instructions in the same clock cycle, and a much faster floating-point unit. It read memory 64 bits at a time.",
       "Intel gave it a name because a court had ruled that numbers such as 586 could not be trademarked, and AMD and Cyrix were selling their own 386s and 486s. 'Pentium' was Intel's alone.",
@@ -1239,18 +1351,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Pentium (original)', url: 'https://en.wikipedia.org/wiki/Pentium_(original)' },
       { title: 'Wikipedia: Pentium FDIV bug', url: 'https://en.wikipedia.org/wiki/Pentium_FDIV_bug' },
     ],
-    placard: { scale: 0.35 },
   },
   'intel-pentium-ii': {
     maker: 'Intel',
     released: 'May 1997',
     tagline: 'A processor in a cartridge, cache and all.',
-    facts: [
-      ['Clock', '233 MHz (this one)'],
-      ['Transistors', 'About 7.5 million'],
-      ['Cache', '512 KB L2, half speed'],
-      ['Package', 'Slot 1 SECC cartridge'],
-    ],
     story: [
       "The Pentium II joined the Pentium Pro's fast design to the MMX instructions for multimedia. It needed a large level 2 cache close by, but building the cache into the same package, as the Pentium Pro had, was costly.",
       "So Intel put the processor and separate cache chips on a small circuit board and sealed it in a black plastic cartridge that plugged into a slot, Slot 1, like an expansion card. The cache ran at half the processor's speed.",
@@ -1277,18 +1382,11 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Pentium II', url: 'https://en.wikipedia.org/wiki/Pentium_II' },
       { title: 'Intel: Pentium II Processor at 233, 266, 300 and 333 MHz datasheet (243335)', url: 'https://datasheets.chipdb.org/Intel/x86/Pentium%20II/24333503.PDF' },
     ],
-    placard: { scale: 0.55 },
   },
   'intel-celeron-333': {
     maker: 'Intel',
     released: 'August 1998',
     tagline: 'The budget chip that overclockers loved.',
-    facts: [
-      ['Clock', '333 MHz (5 x 66 MHz)'],
-      ['Cache', '128 KB L2, full speed'],
-      ['Transistors', 'About 19 million'],
-      ['Package', 'Slot 1 cartridge (SEPP)'],
-    ],
     story: [
       "Intel's first Celeron, in early 1998, had no level 2 cache at all and was slow. The second, code-named Mendocino, put 128 KB of cache on the chip itself, running at full processor speed. The Pentium II's larger cache ran at half speed on separate chips.",
       "The result was a cheap processor that was nearly as fast as a Pentium II in many programs. Better still, most would run reliably on a 100 MHz bus instead of 66 MHz, so a 333 could run at 500 MHz.",
@@ -1312,6 +1410,72 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       { title: 'Wikipedia: Celeron', url: 'https://en.wikipedia.org/wiki/Celeron' },
       { title: 'Wikipedia: Mendocino (microprocessor)', url: 'https://en.wikipedia.org/wiki/Mendocino_(microprocessor)' },
     ],
-    placard: { scale: 0.55 },
+  },
+  saturn: {
+    maker: 'Sega',
+    released: 'November 1994',
+    tagline: 'Two processors, two video chips, and a console that arrived early.',
+    story: [
+      "Sega had done well with the Mega Drive and wanted to stay ahead in the 32-bit era. The Saturn launched in Japan on 22 November 1994, about two weeks before Sony's PlayStation, and the first batch sold out quickly.",
+      "Inside were two Hitachi SH-2 processors, two video chips (one for sprites and polygons, one for backgrounds), a Motorola 68EC000 for sound and a 2x CD-ROM drive. The design was strong at 2D games but hard to program, since developers had to split the work between the processors.",
+      "In May 1995 Sega surprised the industry by launching in North America at once, months before planned. The PlayStation arrived that September at a lower price and took the lead. The Saturn sold about 9.26 million units worldwide, and Sega moved on to the Dreamcast in 1998.",
+    ],
+    specs: [
+      ['Main processors', 'Two Hitachi SH-2, 28.6 MHz'],
+      ['Sound processor', 'Motorola 68EC000, 11.3 MHz'],
+      ['Video chips', 'VDP1 (sprites, polygons), VDP2 (backgrounds)'],
+      ['Main memory', '2 MB'],
+      ['Video memory', '1.5 MB'],
+      ['Sound memory', '512 KB'],
+      ['Media', 'CD-ROM, 2x speed'],
+      ['Launch (Japan)', '22 November 1994'],
+      ['Launch (North America)', '11 May 1995'],
+      ['Units sold', 'About 9.26 million'],
+      ['This exhibit', 'Display only (no emulator yet)'],
+    ],
+    didYouKnow: [
+      "The North American launch was announced at the first E3 in May 1995 and the console went on sale that same day, about four months ahead of the date Sega had planned.",
+      "Many Saturn games used the second CPU lightly, because splitting work between two processors was difficult. Some later games were praised for using both well.",
+      "The Saturn had a cartridge slot under a flap on top, used for extra memory for some games and for add-ons such as the Video CD card.",
+    ],
+    legacy: "The Saturn lost the generation to the PlayStation, but its 2D games have a loyal following. Sega's next console, the Dreamcast, tried a simpler design.",
+    sources: [
+      { title: 'Wikipedia: Sega Saturn', url: 'https://en.wikipedia.org/wiki/Sega_Saturn' },
+      { title: 'Sega Retro: Sega Saturn', url: 'https://segaretro.org/Sega_Saturn' },
+    ],
+  },
+  eniac: {
+    maker: 'University of Pennsylvania (Moore School)',
+    released: 'February 1946',
+    tagline: 'The room-sized machine that showed electronic computing could work.',
+    story: [
+      "ENIAC (Electronic Numerical Integrator and Computer) was designed by J. Presper Eckert and John Mauchly at the University of Pennsylvania's Moore School. The US Army paid for it, to work out artillery firing tables much faster than people with desk calculators could.",
+      "It was finished in late 1945 and shown to the public on 14 February 1946. It had no memory for programs: to change the task, a team rewired it with cables and set rows of switches. Its first programmers, including Kay McNulty, Betty Jean Jennings, Betty Snyder, Marlyn Wescoff, Fran Bilas and Ruth Lichterman, were women who worked out how to make it do each job.",
+      "ENIAC was far faster than anything before it, and it ran until 2 October 1955. Its makers went on to build commercial computers, and its ideas about electronic, general-purpose machines shaped what followed.",
+    ],
+    specs: [
+      ['Vacuum tubes', 'About 17,500'],
+      ['Other parts', 'About 7,200 diodes, 1,500 relays, 70,000 resistors, 10,000 capacitors'],
+      ['Speed', '5,000 additions or 357 multiplications a second'],
+      ['Number system', 'Decimal, ten digits'],
+      ['Storage', '20 accumulators (one number each)'],
+      ['Programming', 'Plugboard cables and switches'],
+      ['Power', 'About 150 kW'],
+      ['Weight', 'About 27 tonnes (30 tons)'],
+      ['Size', 'About 30 m long, 2.4 m high, 0.9 m deep'],
+      ['Floor area', 'About 167 square meters'],
+      ['Cost', 'About US$487,000 (1940s)'],
+      ['Switched off', '2 October 1955'],
+    ],
+    didYouKnow: [
+      "It had about five million hand-soldered joints.",
+      "Its first real job, in late 1945, was a set of calculations for the hydrogen bomb program at Los Alamos, which were secret at the time.",
+      "In 1948 it was changed to run stored programs from its function tables, which made it slower but much quicker to set up for a new job.",
+    ],
+    legacy: "ENIAC proved that large electronic computers could work. Eckert and Mauchly went on to found a company that built UNIVAC, and the stored-program designs that followed made machines like ENIAC obsolete within a few years.",
+    sources: [
+      { title: 'Wikipedia: ENIAC', url: 'https://en.wikipedia.org/wiki/ENIAC' },
+      { title: 'Britannica: ENIAC', url: 'https://www.britannica.com/technology/ENIAC' },
+    ],
   },
 };
