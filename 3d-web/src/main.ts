@@ -50,8 +50,7 @@ import { initIpod, type Ipod } from './ipod';
 import { initAppleDrives } from './apple2-drives';
 import { chooseBios, defaultBios, forgetKeptBios, showBiosNotice } from './bios-picker';
 import { choosePsp, defaultPsp, storeNandFiles } from './psp-picker';
-import { ENVIRONMENTS, TABLE_TOP, captureEnvironment, environmentFromUrl, setEnvironmentLevel, type Environment, type EnvironmentInstance } from './environments';
-import { initEnvironmentPicker } from './environment-picker';
+import { ENVIRONMENTS, TABLE_TOP, captureEnvironment, setEnvironmentLevel, type Environment, type EnvironmentInstance } from './environments';
 import { initTheme, setTheme, getTheme } from './theme';
 import { initLiquidGlass } from './liquid-glass';
 import { EXHIBITS, type Exhibit } from './exhibits';
@@ -2278,25 +2277,19 @@ if (query.has('machine') && loadsHere(initial)) {
   landing.show();
 }
 
-// ---- Environments: what is around the table (environments.ts), picked on the left ------------------
+// ---- Environment: what is around the table (environments.ts). One for now, no picker ------------------
 
 let environment: { def: Environment; instance: EnvironmentInstance } | null = null;
 let environmentLoads = 0;   // counts requests, so a slow load that was overtaken is dropped
 
-async function setEnvironment(def: Environment, opts: { history?: 'replace' | 'none' } = {}) {
+async function setEnvironment(def: Environment) {
   if (environment?.def === def) return;
   const load = ++environmentLoads;
-  envPicker.setCurrent(def);
-  envPicker.setProgress(0);
   let instance: EnvironmentInstance;
   try {
-    instance = await def.load({ scene, renderer, loadGlb, onProgress: (p) => { if (load === environmentLoads) envPicker.setProgress(p); } });
+    instance = await def.load({ scene, renderer, loadGlb });
   } catch (e) {
     console.error(`Could not load environment ${def.id}:`, e);
-    if (load === environmentLoads) {
-      envPicker.setProgress(null);
-      if (environment) envPicker.setCurrent(environment.def);
-    }
     return;
   }
   if (load !== environmentLoads) { instance.dispose(); return; }   // asked for another meanwhile
@@ -2305,18 +2298,11 @@ async function setEnvironment(def: Environment, opts: { history?: 'replace' | 'n
   envCapture?.dispose();
   envCapture = captureEnvironment(renderer, instance, scene.background instanceof THREE.Color ? scene.background : null);
   applyRoomEnv();   // (and the environment's lighting, through the Room lights)
-  envPicker.setProgress(null);
   shadowPose = '';      // redraw the shadows and the reflections with the new surroundings
   probeDirty = true;
-  if (opts.history !== 'none') {
-    const url = new URL(location.href);
-    url.searchParams.set('environment', def.id);
-    history.replaceState(history.state, '', url);
-  }
 }
 
-const envPicker = initEnvironmentPicker(switcher, ENVIRONMENTS, environmentFromUrl(), (e) => void setEnvironment(e));
-void setEnvironment(environmentFromUrl(), { history: 'none' });
+void setEnvironment(ENVIRONMENTS[0]);
 
 // ---- Room lights: a bulb just before Settings in the bottom capsule; its slider opens as the capsule's popover
 // (wired up in "Room lighting" below) ----
@@ -2846,7 +2832,6 @@ const imac: Record<string, unknown> = {
   setScreenSource, markScreenDirty, setCrt, restartWarmUp, powerOffScreen, resetView, scene, camera, controls, renderer, post, setRoomEnv, startVm,
   Raycaster: THREE.Raycaster, Vector2: THREE.Vector2, Box3: THREE.Box3,   // for the desktop self test's hit probes and clicks
   switchTo: (id: string) => { const m = MACHINES.find((x) => x.id === id); if (m) void switchTo(m); },
-  setEnvironment: (id: string) => { const e = ENVIRONMENTS.find((x) => x.id === id); if (e) void setEnvironment(e); },
   machine: initial, vms: { IMAC_G4_OSX, IMAC_G3_OS9, PC_P166_WIN95 }, accessories, renderMode,
   // The custom PC on the table: imac.pcBuild.setPart('gpu', null), .setMonitor('panasonic'), .currentBuild(), .listPcs(), .setName('draft', 'My PC'), .save(), .picker.open(), .setup.open().
   pcBuild: { setPart, setMonitor, currentBuild, listPcs, setName, draftMissing, save: () => saveCurrentDraft(), remove: () => deleteCurrentPc(), setup: pcSetup },

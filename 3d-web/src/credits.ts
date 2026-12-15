@@ -31,11 +31,6 @@ const MODELS: Credit[] = [
   { title: 'Radio Shack TRS-80 Model 1', by: 'denisstephane', url: 'https://skfb.ly/osLLA', ...CC_BY },
 ];
 
-const ENVIRONMENTS: Credit[] = [
-  { title: 'Original Backrooms', by: 'Huuxloc', url: 'https://skfb.ly/o9REH', ...CC_BY },
-  { title: 'Studio Office Interior', by: 'Arun Babu', url: 'https://skfb.ly/6TFqn', ...CC_BY },
-];
-
 const SOFTWARE: Credit[] = [
   { title: 'DingusPPC', by: 'The DingusPPC team', url: 'https://github.com/dingusdev/dingusppc', ...GPL3,
     note: 'Runs the iMac G3 and iMac G4. Modified for WebAssembly.' },
@@ -128,7 +123,6 @@ export function initCredits(): Credits {
     <h1>Credits</h1>
     <p class="cr-lede">The Virtual Computer Museum is built on the work of many people. These are the models, emulators and libraries it uses, and the licences they are used under.</p>
     <h2>3D models</h2>${list(MODELS)}
-    <h2>Environments</h2>${list(ENVIRONMENTS)}
     <p class="cr-p" style="margin-top:10px">Models have been modified for the web: optimised, re-textured, rescaled and in places rebuilt. Models licensed NonCommercial are shown here for non-commercial use only. Models not listed were made for the Virtual Computer Museum.</p>
     <h2>Emulators and libraries</h2>${list(SOFTWARE)}
     <p class="cr-p" style="margin-top:10px">The emulators are free software. Each link above leads to its source code and full licence text; the Virtual Computer Museum's modifications are available under the same licence.</p>
