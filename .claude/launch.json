@@ -5,7 +5,7 @@
       "name": "imac-3d",
       "runtimeExecutable": "sh",
       "runtimeArgs": [
-        "/Volumes/Extreme Pro/Projects/Virtual iMac/3d-web/run.sh",
+        "/Volumes/Extreme Pro/Projects/VirtualComputerMuseum/3d-web/run.sh",
         "dev"
       ],
       "port": 5173
