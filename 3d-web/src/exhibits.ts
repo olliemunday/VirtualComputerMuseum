@@ -868,7 +868,7 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     tagline: 'The first PC with a 386, ahead of IBM.',
     story: [
       "Since the early 1980s IBM had set the rules for PCs, and others followed. Compaq, a Houston company founded in 1982, had made its name with compatible machines that matched IBM's. When Intel brought out the 80386 chip, a business wanting more power could expect IBM to lead. Compaq decided not to wait.",
-      "The Deskpro 386 was announced on 9 September 1986, the first PC built around the 32-bit 80386. It ran at 16 MHz and ran existing DOS software. The entry model cost US$6,499 with 1 MB of memory and a 40 MB drive. This one starts with no disk.",
+      "The Deskpro 386 was announced on 9 September 1986, the first PC built around the 32-bit 80386. It ran at 16 MHz and ran existing DOS software. The entry model cost US$6,499 with 1 MB of memory and a 40 MB drive. This one has a 32 MB drive with MS-DOS 4.01 and Windows 3.0: type WIN at the prompt.",
       "IBM's own 386 machine, the PS/2 Model 80, was announced in April 1987 and reached the market that July. Compaq's move showed that PC compatible makers could lead, not just copy, and it shifted the industry's center of gravity away from IBM. The 386 became the standard for the next several years.",
     ],
     specs: [

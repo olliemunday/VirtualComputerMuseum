@@ -804,11 +804,11 @@ export const MACHINES: Machine[] = [
   {
     // Compaq Deskpro 386 with its monitor, keyboard and mouse, all in one model (models/computers/compaq-deskpro-386,
     // built and baked in Blender). In metres, Y up, front towards +z, standing on y = 0. Runs in 86Box in its
-    // standard configuration (vms.ts PC_DESKPRO386), no disks yet. 'DP386_Monitor_Display' is the tube face and
+    // standard configuration (vms.ts PC_DESKPRO386), DOS and Windows on its fixed disk. 'DP386_Monitor_Display' is the tube face and
     // 'DP386_Monitor_CRT_Glass' the clear glass in front of it. The picture is projected from the face's x
-    // (right) and -y (down) rather than its UVs, whose rounded corners are squeezed; EGA's 640 x 350 fills the
-    // 4:3 tube (non-square pixels), so no `aspect`.
-    id: 'compaq-deskpro-386', family: 'pc', name: 'Compaq Deskpro 386', os: 'No disk', year: 1986,
+    // (right) and -y (down) rather than its UVs, whose rounded corners are squeezed; VGA's modes all fill the
+    // 4:3 tube (640 x 480 with square pixels), so no `aspect`.
+    id: 'compaq-deskpro-386', family: 'pc', name: 'Compaq Deskpro 386', os: 'MS-DOS 4.01, Windows 3.0', year: 1986,
     model: 'compaq-deskpro-386.glb', scale: 1,
     screenMesh: 'DP386_Monitor_Display', screenNormal: [0, 0, 1], screenInset: 0.03, crt: COMPAQ_COLOR_CRT,
     screenOptions: { project: { right: [1, 0, 0], down: [0, -1, 0] } },

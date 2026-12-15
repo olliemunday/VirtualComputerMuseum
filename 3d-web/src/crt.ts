@@ -109,8 +109,8 @@ export const IBM_5151_CRT: CrtOptions = {
 };
 
 // Compaq Color Monitor (with the Deskpro 386): 14" shadow-mask colour tube, ~0.31 mm dot pitch, ~245 x 184 mm
-// picture, driven by the Compaq EGA at 640 x 350 (21.85 kHz). Phosphors in a row sit 0.31/sqrt(3) = 0.179 mm
-// apart and rows 0.155 mm apart. 350 lines on the face leave visible but soft scanlines.
+// picture, driven by a VGA card (400-line text, 640 x 480 in Windows). Phosphors in a row sit 0.31/sqrt(3) = 0.179 mm
+// apart and rows 0.155 mm apart. 400 to 480 lines on the face leave faint, soft scanlines.
 export const COMPAQ_COLOR_CRT: CrtOptions = {
   mask: 'shadow', maskColumns: 1370, maskRows: 1190, maskStrength: 0.6,
   beamMin: 0.32, beamMax: 0.52, halation: 0.08, vignette: 0.22,

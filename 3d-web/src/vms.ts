@@ -198,10 +198,11 @@ export const PC_IBM5150: VmDefinition = {
 };
 
 // The Compaq Deskpro 386 (1986) in its standard configuration: Intel 386DX at 16 MHz, 4 MB system board
-// (86Box models only the 4 MB board: at 1 MB the BIOS's memory test fails), the Compaq
-// Enhanced Color Graphics Board (EGA, 256 KB) driving the Compaq Color Monitor, AT keyboard, a 1.2 MB 5.25"
-// and a 1.44 MB 3.5" floppy drive, Compaq BIOS 05/10/88 (the 09/04/86 one predates 1.44 MB drives). No disks
-// yet. Files from emulators/pc/vm/web/package-deskpro386.sh (ROMs user-supplied, keep local). The CMOS comes set
+// (86Box models only the 4 MB board: at 1 MB the BIOS's memory test fails), a VGA card (IBM VGA: the
+// original Compaq EGA draws Windows 3.0 at 640x350, tall pixels on a 4:3 tube) driving the Compaq Color Monitor, AT keyboard, a 1.2 MB 5.25"
+// and a 1.44 MB 3.5" floppy drive, Compaq BIOS 05/10/88 (the 09/04/86 one predates 1.44 MB drives). A 32 MB fixed
+// disk (Compaq type 3, 615/6/17) on a WD1003 controller holds MS-DOS 4.01 and Windows 3.0 (type WIN at C:\>), with
+// a Microsoft serial mouse on COM1. Files from emulators/pc/vm/web/package-deskpro386.sh (ROMs user-supplied, keep local). The CMOS comes set
 // up for this configuration, as Compaq's SETUP diskette leaves it (deskpro386/make-cmos.py); without it POST
 // stops at error 162. 86Box writes changes to nvr/deskpro386.nvr, kept in the browser.
 export const PC_DESKPRO386: VmDefinition = {
@@ -213,11 +214,13 @@ export const PC_DESKPRO386: VmDefinition = {
     '86box.cfg': 'files/86box.cfg',
     'nvr/deskpro386.nvr': 'files/deskpro386.nvr',
     'roms/machines/deskpro386/1988-05-10.json.bin': 'files/bios.bin',
-    'roms/video/ega/108281-001.bin': 'files/compaq-ega.bin',
+    'roms/video/vga/ibm_vga.bin': 'files/vga.bin',
   },
-  disks: [],
+  disks: [{ name: 'dos.img', manifest: 'disk/manifest.json', chunks: 'disk/chunks' }],
   args: ['-P', '/', '-R', '/roms', '-N'],
   savedFiles: ['nvr/'],
+  // A CMOS saved before the fixed disk went in has no drive type: start a new folder.
+  savedFilesKey: 'pc-deskpro386-hd',
 };
 
 // A Macintosh 128K (68000, 128 KB, 512x342 monochrome) in Snow (the prebuilt module from Infinite Mac). It starts
