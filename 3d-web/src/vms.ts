@@ -178,12 +178,13 @@ export const PC_PVI486_WIN95: VmDefinition = {
   savedFiles: ['nvr/'],
 };
 
-// The IBM PC 5150 (1981): 8088 at 4.77 MHz, 64 KB, IBM CGA, PC keyboard, no disks. With nothing to boot the
-// BIOS drops into ROM Cassette BASIC. Files from emulators/pc/vm/web/package-5150.sh (ROMs user-supplied,
+// The IBM PC 5150 (1981): 8088 at 4.77 MHz, 64 KB, IBM CGA, PC keyboard, one single-sided
+// 160 KB 5.25" drive with IBM PC DOS 1.00 (the disk it could be bought with at launch). ROM BASIC stays on:
+// DOS's BASIC.COM and BASICA.COM need it. Files from emulators/pc/vm/web/package-5150.sh (ROMs user-supplied,
 // keep local). The 5150 has no CMOS, so nothing is saved.
 export const PC_IBM5150: VmDefinition = {
   id: 'pc-ibm5150-basic',
-  name: 'IBM PC 5150 (Cassette BASIC)',
+  name: 'IBM PC 5150 (PC DOS 1.00)',
   emulator: '86box',
   wasmUrl: pcWasm,
   files: {
@@ -192,7 +193,7 @@ export const PC_IBM5150: VmDefinition = {
     'roms/machines/ibmpc/ibm-basic-1.00.rom': 'files/basic.rom',
     'roms/video/mda/mda.rom': 'files/mda.rom',
   },
-  disks: [],
+  disks: [{ name: 'pcdos100.img', manifest: 'disk/manifest.json', chunks: 'disk/chunks' }],
   args: ['-P', '/', '-R', '/roms', '-N'],
 };
 

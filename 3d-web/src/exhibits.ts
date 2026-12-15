@@ -801,7 +801,7 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
     tagline: 'The box every PC since has been measured against.',
     story: [
       "By 1980 small computers from Apple, Commodore and Tandy were selling fast, and businesses were buying them. IBM, then known for huge mainframes, decided to join in. A small team in Boca Raton, Florida, built the machine in about a year by using parts from other companies instead of designing everything itself.",
-      "The IBM Personal Computer used an Intel 8088 chip and an operating system from Microsoft, and it had expansion slots anyone could build cards for. It could hold a keyboard and a monitor that showed sharp green text. This one starts in ROM Cassette BASIC, with no disk, as the earliest PCs could.",
+      "The IBM Personal Computer used an Intel 8088 chip and an operating system from Microsoft, and it had expansion slots anyone could build cards for. It could hold a keyboard and a monitor that showed sharp green text. This one starts PC DOS 1.00, the disk system IBM sold with it at launch, from a single-sided 160 KB floppy.",
       "The open design was the point: other makers copied it, and software for the IBM PC ran on the copies. These \"clones\" made the PC the standard for business and then home computing. The 5150 itself stayed on sale until 1987.",
     ],
     specs: [
@@ -816,7 +816,7 @@ export const EXHIBITS: Partial<Record<string, Exhibit>> = {
       ['Introduced', '12 August 1981'],
       ['Launch price', 'US$1,565 and up'],
       ['System unit', 'About 51 cm wide'],
-      ['This exhibit runs', 'ROM Cassette BASIC'],
+      ['This exhibit runs', 'IBM PC DOS 1.00 from floppy, with ROM BASIC'],
     ],
     didYouKnow: [
       "The first PCs could be bought with only 16 KB of memory, and later units commonly had 64 KB.",

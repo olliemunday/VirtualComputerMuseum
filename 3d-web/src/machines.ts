@@ -789,11 +789,11 @@ export const MACHINES: Machine[] = [
   },
   {
     // IBM PC 5150 with its monitor (an IBM 5151: MDA card, 720x350 text, green P39 phosphor) and keyboard, all in
-    // one model. Modelled with a unit of 0.1618 m (the system unit is ~51 cm wide). Runs ROM Cassette BASIC (no
-    // disks) in 86Box (vms.ts PC_IBM5150). 86Box draws the MDA in neutral grey; the green is the CRT shader's tint.
+    // one model. Modelled with a unit of 0.1618 m (the system unit is ~51 cm wide). Boots PC DOS 1.00 from a
+    // 160 KB floppy in 86Box (vms.ts PC_IBM5150). 86Box draws the MDA in neutral grey; the green is the CRT shader's tint.
     // The 720x350 picture is shown 4:3 on the tube face, as on a real 5151 (non-square pixels), so no `aspect`.
     // 'CRT Glass' is the clear, reflective glass in front of the tube.
-    id: 'ibm-pc-5150', family: 'pc', name: 'IBM PC 5150', os: 'Cassette BASIC', year: 1981, model: 'ibm-pc-5150.glb', scale: 0.1618,
+    id: 'ibm-pc-5150', family: 'pc', name: 'IBM PC 5150', os: 'PC DOS 1.00', year: 1981, model: 'ibm-pc-5150.glb', scale: 0.1618,
     screenMesh: 'Display', screenNormal: [0, 1, 0], screenInset: 0.04, crt: IBM_5151_CRT,
     glass: { names: ['CRT Glass'], reflectivity: 0.25 },
     // The power switch is a lever on the right side: it flicks up for on and down for off (clicking it down while
