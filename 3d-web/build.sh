@@ -22,7 +22,8 @@ sed 's#/src/punch-card.ts#/assets/punch-card.js#' punch-card.html > dist/punch-c
 # (their .wasm files go through esbuild's file loader instead, see src/vms.ts)
 cp src/vm/emulators/*.js dist/assets/emulators/
 
-[ "$1" = "watch" ] && mode=--watch || mode=--minify
+# =forever: run.sh backgrounds this with stdin closed, and a plain --watch quits on that.
+[ "$1" = "watch" ] && mode=--watch=forever || mode=--minify
 exec esbuild src/main.ts src/punch-card.ts src/pdp7/pdp7-worker.ts src/vm/worker.ts src/vm/audio-worklet.ts src/vm/chunk-worker.ts src/media/io-worker.ts src/package/script-worker.ts \
   --bundle --format=esm --target=es2022 --sourcemap \
   --outdir=dist/assets --entry-names=[name] \
