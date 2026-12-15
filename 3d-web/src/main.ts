@@ -36,7 +36,7 @@ import { initIntellec8, type Intellec8 } from './intellec8';
 import { initPdp7, PDP7_LOCAL_COPY, type Pdp7 } from './pdp7-machine';
 import { initSwitcher } from './switcher';
 import { initLanding } from './landing';
-import { nativeOnlyPower, runsHere } from './platform';
+import { loadsHere, nativeOnlyPower, runsHere, showNativeOnly } from './platform';
 import { initDeskMouse, type DeskMouse } from './desk-mouse';
 import { initDeskKeyboard, APPLE_II_KEY_NAMES, type DeskKeyboard } from './desk-keyboard';
 import { doorFrame, initIoDoor, type IoDoor } from './io-door';
@@ -1757,6 +1757,8 @@ async function warmUp(stage: Stage) {
 
 async function switchTo(machine: Machine, opts: { history?: 'push' | 'none' } = {}) {
   if (!current || machine === current.machine) return;
+  // A machine blocked on the website (the custom PC) is never loaded: say it is native only and stay put.
+  if (!loadsHere(machine)) { void showNativeOnly(machine); return; }
   if (switching) { wanted = machine; return; }
   const old = current;
   if (old.vm && old.vm.status !== 'stopped') {
@@ -2259,11 +2261,14 @@ function boot(machine: Machine, reveal?: () => void) {
   });
 }
 
-// Without ?machine= the page opens on the landing page; the scene loads once a machine is chosen.
-if (query.has('machine')) {
+// Without ?machine= the page opens on the landing page; the scene loads once a machine is chosen. A machine blocked on
+// the website (?machine=custom-pc) opens the landing page too, and says it is native only.
+if (query.has('machine') && loadsHere(initial)) {
   boot(initial);
 } else {
+  if (query.has('machine')) void showNativeOnly(initial);
   const landing = initLanding(MACHINES, (m) => {
+    if (!loadsHere(m)) { void showNativeOnly(m); return; }
     const url = new URL(location.href);
     url.searchParams.set('machine', m.id);
     history.replaceState({ machine: m.id }, '', url);

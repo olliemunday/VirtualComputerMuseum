@@ -11,7 +11,10 @@ import { showBiosNotice } from './bios-picker';
 export const IS_NATIVE = typeof window !== 'undefined' && !!window.computeumNative;
 
 /** The machine can be switched on here: always in the desktop app; on the website unless it is native-only. */
-export const runsHere = (m: Machine) => IS_NATIVE || m.web !== false;
+export const runsHere = (m: Machine) => IS_NATIVE || m.web === undefined;
+
+/** The machine can be opened here: always in the desktop app; on the website unless it is blocked there (the custom PC). */
+export const loadsHere = (m: Machine) => IS_NATIVE || m.web !== 'blocked';
 
 const CSS = `
 .pf-badges { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: 1px; }
@@ -24,7 +27,7 @@ let styled = false;
 
 /** A "Native only" badge for a native-only machine on the website; null for every other machine, and in the desktop app. */
 export function platformBadges(m: Machine): HTMLElement | null {
-  if (IS_NATIVE || m.web !== false) return null;
+  if (IS_NATIVE || m.web === undefined) return null;
   if (!styled) {
     styled = true;
     const style = document.createElement('style');
@@ -43,10 +46,12 @@ export function platformBadges(m: Machine): HTMLElement | null {
 
 /** Tell the user a native-only machine cannot be switched on in the browser. */
 export function showNativeOnly(m: Machine): Promise<void> {
-  const name = m.build ? 'custom PC' : m.name;
-  const here = m.build ? 'you can build one here, but not switch it on' : 'it is on display here';
+  if (m.web === 'blocked') {
+    return showBiosNotice('Native only feature',
+      `${m.build ? 'Building a custom PC' : `The ${m.name}`} is too demanding for a web browser. A native Computeum app is being developed that will let you use it.`);
+  }
   return showBiosNotice('Native app only',
-    `The ${name} is too demanding to emulate in a web browser. A native Computeum app is being developed that will let you use it. Until then, ${here}.`);
+    `The ${m.name} is too demanding to emulate in a web browser. A native Computeum app is being developed that will let you use it. Until then, it is on display here.`);
 }
 
 /** The power button options for a native-only machine on the website: every press is refused and says why. */

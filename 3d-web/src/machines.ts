@@ -160,10 +160,11 @@ export type Machine = {
   /** How the home view frames a machine with no screen: height of the view direction (default 0.3) and how far back (default 1.35). */
   view?: { elevation?: number; pullBack?: number };
   /**
-   * false: too heavy to emulate in a browser, so it runs only in the desktop app. On the website it shows a "Native"
-   * badge only, and its power button says the native app is coming (src/platform.ts). Default: runs on both.
+   * false: too heavy to emulate in a browser, so it runs only in the desktop app. On the website it shows a "Native
+   * only" badge, and its power button says the native app is coming (src/platform.ts). 'blocked': on the website it
+   * does not even load; picking it says it is a native-only feature. Default: runs on both.
    */
-  web?: false;
+  web?: false | 'blocked';
   /** The VM it runs; none for a machine that is only shown. */
   vm?: VmDefinition;
   /** Other VMs it can run instead, picked with ?vm=<id> (the Dreamcast: the BIOS menu with an empty tray). */
@@ -900,8 +901,8 @@ export const MACHINES: Machine[] = [
     // Once the cover is off the tower turns 25° so its open (left) side faces the viewer; the cover is set down further right to make room.
     cover: { node: 'One-piece top and side panel', screws: ['Case Screw - Left', 'Case Screw - Right', 'Case Screw - Top'], turn: 25, aside: [0.40, 0, -0.12] },
     build: true,
-    // Native only: on the website it can be built and looked at, but its power button says the desktop app runs it.
-    web: false,
+    // Native only: on the website it does not load at all; picking it says it is a native-only feature.
+    web: 'blocked',
   },
   {
     // Intel Intellec 8 (Mod 80, 1974), modelled in metres (models/computers/intel-intellec-8/), with a Teletype
