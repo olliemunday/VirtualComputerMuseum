@@ -36,6 +36,7 @@ import { initIntellec8, type Intellec8 } from './intellec8';
 import { initPdp7, PDP7_LOCAL_COPY, type Pdp7 } from './pdp7-machine';
 import { initSwitcher } from './switcher';
 import { initLanding } from './landing';
+import { nativeOnlyPower, runsHere } from './platform';
 import { initDeskMouse, type DeskMouse } from './desk-mouse';
 import { initDeskKeyboard, APPLE_II_KEY_NAMES, type DeskKeyboard } from './desk-keyboard';
 import { doorFrame, initIoDoor, type IoDoor } from './io-door';
@@ -1440,6 +1441,13 @@ function activate(stage: Stage) {
   if (machine.id === 'apple-ipod-1g') {
     stage.ipod = initIpod(model, camera, canvas, { wake });
     Object.assign(imac, { machine, rig: undefined, drive, power: undefined, deskMouse: undefined, deskKeyboard: undefined, vm: undefined, capture: undefined });
+    return;
+  }
+  // A native-only machine on the website (the PS2, the iPhone 4; src/platform.ts): its power button only says the
+  // desktop app runs it.
+  if (!runsHere(machine) && machine.powerParts.length) {
+    const power = stage.power = initPower(model, machine.powerParts, camera, canvas, () => {}, nativeOnlyPower(machine));
+    Object.assign(imac, { machine, rig: undefined, drive, power, deskMouse: undefined, deskKeyboard: undefined, vm: undefined, capture: undefined });
     return;
   }
   // (A new custom PC with a monitor but no case yet has no power button either.)

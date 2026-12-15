@@ -2,6 +2,7 @@
 // balanced columns (sorted by year) or as one timeline split by decade; choosing one hides the page and hands the machine to the scene.
 import { FAMILIES, type Machine } from './machines';
 import { initCredits } from './credits';
+import { platformBadges } from './platform';
 import { getTheme, setTheme, onThemeChange } from './theme';
 import { playIntro } from './landing-intro';
 
@@ -156,6 +157,8 @@ export function initLanding(machines: Machine[], onPick: (m: Machine) => void): 
       b.innerHTML = '<span class="lp-name"></span><span class="lp-sub"></span>';
       b.querySelector('.lp-name')!.textContent = m.name;
       b.querySelector('.lp-sub')!.textContent = m.year ? String(m.year) : m.build ? m.os : '';
+      const badges = platformBadges(m);
+      if (badges) b.querySelector('.lp-name')!.append(badges);
       b.addEventListener('click', () => onPick(m));
       grid.appendChild(b);
     }
@@ -187,12 +190,12 @@ export function initLanding(machines: Machine[], onPick: (m: Machine) => void): 
   // Timeline view: the same machines in one list, oldest first. An undated machine goes last; the exhibit slots in by year.
   const tl = document.createElement('ol');
   tl.className = 'lp-tl';
-  type Row = { year?: number; name: string; sub: string; el: HTMLElement };
+  type Row = { year?: number; name: string; sub: string; el: HTMLElement; machine?: Machine };
   const rows: Row[] = machines.map((m) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.addEventListener('click', () => onPick(m));
-    return { year: m.year, name: m.name, sub: FAMILIES.find((f) => f.id === m.family)?.name ?? '', el: b };
+    return { year: m.year, name: m.name, sub: FAMILIES.find((f) => f.id === m.family)?.name ?? '', el: b, machine: m };
   });
   const ex = document.createElement('a');
   ex.href = '/punch-card.html';
@@ -213,6 +216,8 @@ export function initLanding(machines: Machine[], onPick: (m: Machine) => void): 
     r.el.innerHTML = '<span class="lp-name"></span><span class="lp-sub"></span>';
     r.el.querySelector('.lp-name')!.textContent = r.name;
     r.el.querySelector('.lp-sub')!.textContent = r.sub;
+    const badges = r.machine && platformBadges(r.machine);
+    if (badges) r.el.querySelector('.lp-name')!.append(badges);
     const li = document.createElement('li');
     li.className = 'tl-item';
     li.innerHTML = '<span class="tl-year"></span><span class="tl-dot"></span>';

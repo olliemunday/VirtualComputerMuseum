@@ -35,6 +35,8 @@ export type PowerOptions = {
   hiddenHint?: string;
   /** No "Press to turn on" label (a TV's button, beside the machine's own, which has the hint). */
   noHint?: boolean;
+  /** Asked on every press: true refuses it (the machine stays off), e.g. a native-only machine on the website (src/platform.ts). */
+  refuse?: () => boolean;
 };
 
 export type Power = { readonly on: boolean; press(): void; off(): void; /** Remove the hint and every listener. */ dispose(): void };
@@ -145,7 +147,7 @@ export function initPower(model: THREE.Object3D, partNames: string[], camera: TH
   let hint: PowerHint | null = options.noHint ? null : initPowerHint(model, parts, camera, canvas, options.facing, options.hiddenHint ? { on: 'Press to turn on', hidden: options.hiddenHint } : undefined);
 
   function press() {
-    if (on) return;
+    if (on || options.refuse?.()) return;
     on = true;
     hint?.dispose();
     hint = null;

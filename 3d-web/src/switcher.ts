@@ -8,6 +8,7 @@
 // machine's model loads, a bar along the bottom of the capsule fills; if a Mac is running, the
 // switcher asks before turning it off. The ← → keys still step through the machines.
 import { FAMILIES, type Machine } from './machines';
+import { platformBadges } from './platform';
 
 const CSS = `
 .ms { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
@@ -268,6 +269,8 @@ export function initSwitcher(machines: Machine[], initial: Machine, onPick: (m: 
         b.innerHTML = `<span class="ms-row-name"></span><span class="ms-row-sub"></span>`;
         b.querySelector('.ms-row-name')!.textContent = m.name;
         b.querySelector('.ms-row-sub')!.textContent = m.year ? String(m.year) : m.build ? m.os : '';
+        const badges = platformBadges(m);
+        if (badges) b.querySelector('.ms-row-sub')!.before(badges);
         b.addEventListener('click', () => { closePop(); if (m !== current) onPick(m); });
         grid.appendChild(b);
       }
@@ -313,6 +316,8 @@ export function initSwitcher(machines: Machine[], initial: Machine, onPick: (m: 
     nameEl.textContent = current.name;
     const detail = current.year ? String(current.year) : '';
     subEl.textContent = detail;
+    const badges = platformBadges(current);
+    if (badges) subEl.append(badges);
     title.setAttribute('aria-label', `${current.name}, ${detail}. Choose machine`);
   }
   render();

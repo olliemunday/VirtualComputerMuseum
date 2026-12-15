@@ -159,6 +159,11 @@ export type Machine = {
   powerCord?: { socket: { at: [number, number, number]; dir: [number, number, number]; size?: [number, number]; corner?: number; depth?: number }; radius: number; bare?: boolean };
   /** How the home view frames a machine with no screen: height of the view direction (default 0.3) and how far back (default 1.35). */
   view?: { elevation?: number; pullBack?: number };
+  /**
+   * false: too heavy to emulate in a browser, so it runs only in the desktop app. On the website it shows a "Native"
+   * badge only, and its power button says the native app is coming (src/platform.ts). Default: runs on both.
+   */
+  web?: false;
   /** The VM it runs; none for a machine that is only shown. */
   vm?: VmDefinition;
   /** Other VMs it can run instead, picked with ?vm=<id> (the Dreamcast: the BIOS menu with an empty tray). */
@@ -482,11 +487,12 @@ export const MACHINES: Machine[] = [
     ],
   },
   {
-    // iPhone 4 (115 mm tall), modelled 4.86 units tall. On the website it is only shown; in the desktop app
-    // (3d-web/desktop) it runs iOS 4.2.1 in QEMU, natively (src/phone.ts IPHONE_4): the picture is on 'display'.
-    id: 'iphone-4', family: 'apple', name: 'iPhone 4', os: hasNative('iphone4') ? 'iOS 4.2.1' : 'Display only', year: 2010, model: 'apple-iphone-4.glb', scale: 0.0237,
+    // iPhone 4 (115 mm tall), modelled 4.86 units tall. Native only: in the desktop app (3d-web/desktop) it runs
+    // iOS 4.2.1 in QEMU (src/phone.ts IPHONE_4), the picture on 'display'. On the website the Lock button says so.
+    id: 'iphone-4', family: 'apple', name: 'iPhone 4', os: 'iOS 4.2.1', year: 2010, model: 'apple-iphone-4.glb', scale: 0.0237, web: false,
     screenNormal: [0, 0, 1], screenInset: 0,
-    powerParts: [], rig: false, physics: true,
+    powerParts: hasNative('iphone4') ? [] : ['lock button'], rig: false, physics: true,
+    power: { facing: [0, 1, 0], hiddenHint: 'The Lock button is on the top edge' },
     screenMesh: 'display',
     ...(hasNative('iphone4') ? { phone: 'iphone-4' as const } : {}),
   },
@@ -680,10 +686,11 @@ export const MACHINES: Machine[] = [
     // black tray with its 120 mm recess) slides 13 cm out of the front; the top cap 'front_but_reset' is the power button
     // here, the bottom cap 'front_but_eject' opens and shuts the tray by hand, on or off (slideDrive.byHand). There is no
     // LED part of its own. Beside the PVM, as the PlayStation.
-    id: 'ps2', family: 'sony', name: 'PlayStation 2', os: hasNative('ps2') ? 'PS2 BIOS' : 'Display only', year: 2000, model: 'playstation-2.glb', scale: 0.00072,
+    id: 'ps2', family: 'sony', name: 'PlayStation 2', os: 'PS2 BIOS', year: 2000, model: 'playstation-2.glb', scale: 0.00072, web: false,
     yaw: Math.PI / 2,
     ...tvFields('sony-pvm-1341'),
-    powerParts: hasNative('ps2') ? ['front_but_reset'] : [], rig: false,
+    // (On the website the button only says the PS2 runs in the desktop app: src/platform.ts.)
+    powerParts: ['front_but_reset'], rig: false,
     hitBoxes: ['front_but_reset', 'front_but_eject'],
     // On the front, right: it sinks straight in; pressed while running it switches the console off.
     power: { facing: [0, 0, 1], inward: [0, 0, -1], depth: 0.0012, latch: true },
