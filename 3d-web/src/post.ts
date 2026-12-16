@@ -32,14 +32,19 @@ vec3 viewPos(vec2 uv, float d) {
   vec4 p = projInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
   return p.xyz / p.w;
 }
-vec3 viewAt(vec2 uv) { return viewPos(uv, texture2D(tDepth, uv).x); }
+// Depth is read unfiltered, so rebuild each point at the centre of the texel it came from: at a texel corner (where a
+// half-size AO pixel lands) or a random sample offset the depth belongs elsewhere, and on surfaces seen edge-on that
+// half-texel mismatch lifts points off the plane, reading as false occlusion (streaky noise).
+vec2 snapUv(vec2 uv) { return (floor(uv / depthTexel) + 0.5) * depthTexel; }
+vec3 viewAt(vec2 uv) { uv = snapUv(uv); return viewPos(uv, texture2D(tDepth, uv).x); }
 void main() {
-  float d = texture2D(tDepth, vUv).x;
+  vec2 uv0 = snapUv(vUv);
+  float d = texture2D(tDepth, uv0).x;
   if (d >= 1.0) { gl_FragColor = vec4(1.0); return; }
-  vec3 p = viewPos(vUv, d);
+  vec3 p = viewPos(uv0, d);
   // Normal from neighbouring depths, taking the nearer side on each axis so edges do not smear.
-  vec3 l = viewAt(vUv - vec2(depthTexel.x, 0.0)), r = viewAt(vUv + vec2(depthTexel.x, 0.0));
-  vec3 b = viewAt(vUv - vec2(0.0, depthTexel.y)), t = viewAt(vUv + vec2(0.0, depthTexel.y));
+  vec3 l = viewAt(uv0 - vec2(depthTexel.x, 0.0)), r = viewAt(uv0 + vec2(depthTexel.x, 0.0));
+  vec3 b = viewAt(uv0 - vec2(0.0, depthTexel.y)), t = viewAt(uv0 + vec2(0.0, depthTexel.y));
   vec3 dx = abs(r.z - p.z) < abs(p.z - l.z) ? r - p : p - l;
   vec3 dy = abs(t.z - p.z) < abs(p.z - b.z) ? t - p : p - b;
   vec3 n = normalize(cross(dx, dy));
@@ -54,7 +59,7 @@ void main() {
     float a = (float(i) + 0.5) / float(SAMPLES);
     float ang = a * 6.2831853 * 2.6180339 + spin;   // golden-ratio spiral
     vec2 off = vec2(cos(ang), sin(ang)) * (a * sr) / aoSize;
-    vec3 v = viewAt(vUv + off) - p;
+    vec3 v = viewAt(uv0 + off) - p;
     float vv = dot(v, v);
     // How far above this surface's horizon the sample is (cosine, bias against depth noise on flat surfaces),
     // fading out towards the radius: bounded, so close occluders darken without going black.
@@ -79,11 +84,15 @@ float viewZ(vec2 uv) {
 }
 void main() {
   float z0 = viewZ(vUv);
+  // Depth step per tap along this surface (the nearer side, so an edge next door does not count): taps are compared
+  // with the surface's own plane, not with z0, else a face seen edge-on rejects them all and blurs one way only.
+  float zl = viewZ(vUv - dir), zr = viewZ(vUv + dir);
+  float slope = abs(zr - z0) < abs(z0 - zl) ? zr - z0 : z0 - zl;
   float sum = 0.0, wsum = 0.0;
   for (int i = -4; i <= 4; i++) {
     vec2 uv = vUv + dir * float(i);
     float w = exp(-float(i * i) / 8.0);
-    float dz = abs(viewZ(uv) - z0) / max(-z0, 0.01);
+    float dz = abs(viewZ(uv) - (z0 + slope * float(i))) / max(-z0, 0.01);
     w *= max(0.0, 1.0 - dz * 40.0);
     sum += texture2D(tAo, uv).x * w; wsum += w;
   }
