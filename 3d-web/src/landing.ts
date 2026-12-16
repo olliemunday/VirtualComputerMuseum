@@ -1,6 +1,6 @@
 // Landing page: shown when the page opens without ?machine=. Every machine, either grouped by family into
 // balanced columns (sorted by year) or as one timeline split by decade; choosing one hides the page and hands the machine to the scene.
-import { FAMILIES, type Machine } from './machines';
+import { FAMILIES, isListed, type Machine } from './machines';
 import { initCredits } from './credits';
 import { platformBadges } from './platform';
 import { getTheme, setTheme, onThemeChange } from './theme';
@@ -144,7 +144,7 @@ export function initLanding(machines: Machine[], onPick: (m: Machine) => void): 
   inner.appendChild(cols);
 
   for (const f of FAMILIES) {
-    const list = machines.filter((m) => m.family === f.id).sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
+    const list = machines.filter((m) => m.family === f.id && isListed(m)).sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
     if (!list.length) continue;
     const h = document.createElement('h2');
     h.textContent = f.name;
@@ -191,7 +191,7 @@ export function initLanding(machines: Machine[], onPick: (m: Machine) => void): 
   const tl = document.createElement('ol');
   tl.className = 'lp-tl';
   type Row = { year?: number; name: string; sub: string; el: HTMLElement; machine?: Machine };
-  const rows: Row[] = machines.map((m) => {
+  const rows: Row[] = machines.filter(isListed).map((m) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.addEventListener('click', () => onPick(m));

@@ -7,7 +7,7 @@
 // grouped by family, a row each; picking one flies to it without reloading. While the next
 // machine's model loads, a bar along the bottom of the capsule fills; if a Mac is running, the
 // switcher asks before turning it off. The ← → keys still step through the machines.
-import { FAMILIES, type Machine } from './machines';
+import { FAMILIES, isListed, type Machine } from './machines';
 import { platformBadges } from './platform';
 
 const CSS = `
@@ -187,7 +187,7 @@ export function initSwitcher(machines: Machine[], initial: Machine, onPick: (m: 
   let current = initial;
   let lastAdded: HTMLButtonElement | null = null;   // the last button put in the capsule (addButton)
   // (Worked out each time: saved custom PCs come and go in `machines` while the page is open.)
-  const ordered = () => FAMILIES.flatMap((f) => machines.filter((m) => m.family === f.id));
+  const ordered = () => FAMILIES.flatMap((f) => machines.filter((m) => m.family === f.id && isListed(m)));
 
   // ← → step through the machines (unless typing, or the Mac has the keyboard: capture.ts swallows
   // keys in the capture phase then, so they never reach this listener).
@@ -251,7 +251,7 @@ export function initSwitcher(machines: Machine[], initial: Machine, onPick: (m: 
     const cols = document.createElement('div');
     cols.className = 'ms-cols';
     for (const f of FAMILIES) {
-      const list = machines.filter((m) => m.family === f.id).sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
+      const list = machines.filter((m) => m.family === f.id && isListed(m)).sort((a, b) => (a.year ?? Infinity) - (b.year ?? Infinity));
       if (!list.length) continue;
       const sec = document.createElement('section');
       sec.className = 'ms-sec';

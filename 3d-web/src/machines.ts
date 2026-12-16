@@ -19,6 +19,10 @@ import { NEXT_KEY_NAMES, A3010_KEY_NAMES, MAC_128K_KEY_NAMES, APPLE_II_KEY_NAMES
 import { hasNative } from './vm/native';
 import glbVersions from './glb-versions.gen';
 
+/** Shown on the landing page and in the switcher. A display-only machine (no emulator yet) stays out of the lists
+ *  until it can be used, but ?machine=<id> still opens it. */
+export const isListed = (m: { os?: string }): boolean => m.os !== 'Display only';
+
 /** The groups the switcher offers first; a machine belongs to one. The order here is the switcher's order. */
 export type FamilyId = 'apple' | 'acorn' | 'commodore' | 'next' | 'sgi' | 'nintendo' | 'sega' | 'sony' | 'pc' | 'intel' | 'dec' | 'xerox' | 'moore';
 export const FAMILIES: { id: FamilyId; name: string }[] = [
