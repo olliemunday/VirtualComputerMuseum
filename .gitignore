@@ -100,6 +100,9 @@ emulators/alto/vm/bin/
 !/3d-web/packages/mac-system-1-floppy/
 !/3d-web/packages/wolfenstein-3d-floppy-pack/
 
+# Model reference material (photos, scans, datasheets, notes): used to build the models, not committed
+/models/**/reference/
+
 # Third-party reference media and models (photos, scans, SketchUp downloads)
 /models/**/*.webp
 /models/**/*.gif
