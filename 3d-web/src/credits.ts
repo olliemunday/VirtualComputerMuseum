@@ -7,6 +7,9 @@ type Credit = { title: string; by: string; url?: string; license: string; licens
 const CC_BY = { license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' };
 const CC_BY_NC = { license: 'CC BY-NC 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-nc/4.0/' };
 const CC_BY_NC_SA = { license: 'CC BY-NC-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/' };
+/** The museum's own source code, with its modified emulators as submodules (the GPL source offer). */
+export const SOURCE_URL = 'https://github.com/olliemunday/VirtualComputerMuseum';
+
 const GPL2 = { license: 'GPL-2.0', licenseUrl: 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.html' };
 const GPL3 = { license: 'GPL-3.0', licenseUrl: 'https://www.gnu.org/licenses/gpl-3.0.html' };
 
@@ -122,7 +125,7 @@ export function initCredits(): Credits {
     <h2>3D models</h2>${list(MODELS)}
     <p class="cr-p" style="margin-top:10px">Models have been modified for the web: optimised, re-textured, rescaled and in places rebuilt. Models licensed NonCommercial are shown here for non-commercial use only. Models not listed were made for the Virtual Computer Museum.</p>
     <h2>Emulators and libraries</h2>${list(SOFTWARE)}
-    <p class="cr-p" style="margin-top:10px">The emulators are free software. Each link above leads to its source code and full licence text; the Virtual Computer Museum's modifications are available under the same licence.</p>
+    <p class="cr-p" style="margin-top:10px">The emulators are free software. Each link above leads to its source code and full licence text; the Virtual Computer Museum's modifications are available under the same licence, in <a href="${SOURCE_URL}" target="_blank" rel="noopener">its source code on GitHub</a>.</p>
     <h2>Firmware, software and trademarks</h2>
     <p class="cr-p">The original ROMs, firmware and operating systems that the machines run, including Mac OS, iPhone OS, Windows 95 and the IBM, Compaq, MSI and Diamond BIOS and video ROMs, are the property of their respective copyright owners and are provided for historical preservation.</p>
     <p class="cr-p">Apple, Macintosh, iMac, Lisa, iPhone, Commodore, NeXT, Nintendo, Game Boy, Sony, PlayStation, PSP, Trinitron, IBM, Compaq, Radio Shack and TRS-80 are trademarks of their respective owners. The Virtual Computer Museum is an independent project and is not affiliated with or endorsed by any of them.</p>

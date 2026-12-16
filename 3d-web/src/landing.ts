@@ -1,7 +1,7 @@
 // Landing page: shown when the page opens without ?machine=. Every machine, either grouped by family into
 // balanced columns (sorted by year) or as one timeline split by decade; choosing one hides the page and hands the machine to the scene.
 import { FAMILIES, isListed, type Machine } from './machines';
-import { initCredits } from './credits';
+import { initCredits, SOURCE_URL } from './credits';
 import { platformBadges } from './platform';
 import { getTheme, setTheme, onThemeChange } from './theme';
 import { playIntro } from './landing-intro';
@@ -289,7 +289,7 @@ export function initLanding(machines: Machine[], onPick: (m: Machine) => void): 
 
   const foot = document.createElement('footer');
   foot.className = 'lp-foot';
-  foot.innerHTML = '<a href="#credits">Credits and licences</a>';
+  foot.innerHTML = `<a href="#credits">Credits and licences</a> · <a href="${SOURCE_URL}" target="_blank" rel="noopener">Source code</a>`;
   inner.appendChild(foot);
   initCredits();
   document.body.appendChild(root);
