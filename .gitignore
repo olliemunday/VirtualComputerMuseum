@@ -89,3 +89,38 @@ emulators/ipod1g/firmware/
 emulators/alto/vm/obj/
 emulators/alto/vm/bin/
 3d-web/public/packages/*.cpkg
+
+# Source only on GitHub: commercial software packages (box/disc scans, archive.org download links) stay local for the web deploy.
+# New packages are local by default; re-include a folder here only if it holds our own or freely shareable content.
+/3d-web/packages/*/
+!/3d-web/packages/common/
+!/3d-web/packages/examples/
+!/3d-web/packages/floppy-disk-case/
+!/3d-web/packages/apple-ii-dos33-floppy/
+!/3d-web/packages/mac-system-1-floppy/
+!/3d-web/packages/wolfenstein-3d-floppy-pack/
+
+# Third-party reference media and models (photos, scans, SketchUp downloads)
+/models/**/*.webp
+/models/**/*.gif
+/models/**/*.skp
+
+# LAN HTTPS key pair (local only)
+/emulators/mac/vm/certs/
+
+# Test run output
+/emulators/pc/vm/tools/jit-tests/fpu/out/
+
+# QEMU x86 / Windows XP experiment (local only)
+/emulators/pc-qemu/
+/external-sources/qemu-3dfx/
+
+# Alto build output and ROMs (made by emulators/alto/vm/build-alto-wasm.sh from Contralto2)
+/emulators/alto/web/_framework/
+/emulators/alto/web/roms/
+/emulators/alto/web/disks/
+/3d-web/public/alto/
+
+# iPhone 4 QEMU experiment (retired; local only)
+/emulators/iphone4/
+/external-sources/qemu-ios/

@@ -67,12 +67,6 @@
 [submodule "external-sources/ppsspp"]
 	path = external-sources/ppsspp
 	url = https://github.com/olliemunday/ppsspp.git
-[submodule "external-sources/qemu-3dfx"]
-	path = external-sources/qemu-3dfx
-	url = https://github.com/olliemunday/qemu-3dfx.git
-[submodule "external-sources/qemu-ios"]
-	path = external-sources/qemu-ios
-	url = https://github.com/olliemunday/qemu-ios.git
 [submodule "external-sources/simh-ref"]
 	path = external-sources/simh-ref
 	url = https://github.com/olliemunday/simh.git
@@ -90,10 +84,10 @@
 	url = https://github.com/olliemunday/xnu.git
 [submodule "external-sources/cpm_plm"]
 	path = external-sources/cpm_plm
-	url = git@github.com:olliemunday/cpm_plm.git
+	url = https://github.com/olliemunday/cpm_plm.git
 [submodule "external-sources/mingw-gendef"]
 	path = external-sources/mingw-gendef
-	url = git@github.com:olliemunday/mingw-gendef.git
+	url = https://github.com/olliemunday/mingw-gendef.git
 [submodule "external-sources/vice-3.10"]
 	path = external-sources/vice-3.10
-	url = git@github.com:olliemunday/vice.git
+	url = https://github.com/olliemunday/vice.git
