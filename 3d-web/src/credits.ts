@@ -7,7 +7,6 @@ type Credit = { title: string; by: string; url?: string; license: string; licens
 const CC_BY = { license: 'CC BY 4.0', licenseUrl: 'https://creativecommons.org/licenses/by/4.0/' };
 const CC_BY_NC = { license: 'CC BY-NC 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-nc/4.0/' };
 const CC_BY_NC_SA = { license: 'CC BY-NC-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-nc-sa/4.0/' };
-const CC_BY_SA = { license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/' };
 const GPL2 = { license: 'GPL-2.0', licenseUrl: 'https://www.gnu.org/licenses/old-licenses/gpl-2.0.html' };
 const GPL3 = { license: 'GPL-3.0', licenseUrl: 'https://www.gnu.org/licenses/gpl-3.0.html' };
 
@@ -20,8 +19,6 @@ const MODELS: Credit[] = [
   { title: '2009 - 2011 iMac, 27 inch', by: 'Ne0nGenisis', url: 'https://skfb.ly/6WOHR', ...CC_BY },
   { title: 'IPhone 1', by: 'Sketcher', url: 'https://skfb.ly/pnDSq', ...CC_BY },
   { title: 'iPhone 4', by: 'Sexy Dog', url: 'https://skfb.ly/onLnO', ...CC_BY },
-  { title: 'iPad, model A1337 (photographs)', by: 'Raimond Spekking', url: 'https://commons.wikimedia.org/wiki/Category:IPad_(model_A1337)', ...CC_BY_SA,
-    note: 'The Apple logo and "iPad" wordmark on the back of the iPad model are traced from these photographs; those meshes are shared under the same licence.' },
   { title: 'Commodore 64 || Computer (Full Pack)', by: 'dark_igorek', url: 'https://skfb.ly/oUKFx', ...CC_BY },
   { title: 'Commodore PET 2001', by: 'denisstephane', url: 'https://skfb.ly/otwEr', ...CC_BY },
   { title: 'Nintendo Game Boy (Original 1989)', by: 'Lokeig', url: 'https://skfb.ly/o8DRy', ...CC_BY_NC },
