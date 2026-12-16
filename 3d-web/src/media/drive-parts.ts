@@ -54,6 +54,8 @@ export type SlotPart = {
   mouthBottom?: number;
   /** 'slot': the door latch mesh (the Disk II's): it lifts while a disk is aimed at the drive or goes in or out. */
   latch?: string;
+  /** 'slot': the eject button mesh, when the drive is the model and has no 'EjectButton' node (the Deskpro 386's 3.5"). */
+  button?: string;
   /** Named nodes, when the model has them (empties added in its Blender script): insert point, seated pose. */
   mouth?: string;
   seated?: string;
@@ -177,7 +179,8 @@ function slotPart(model: THREE.Object3D, spec: SlotPart): DrivePart | null {
   // The drive's moving parts are keyed by a node of theirs in floppy-drive.ts's state map: the eject button (and door
   // flap) of a PC drive, or a Disk II's latch.
   const latch = spec.latch ? named(model, spec.latch) : undefined;
-  const key = () => latch ?? named(node(), 'EjectButton');
+  const button = spec.button ? named(model, spec.button) : undefined;
+  const key = () => latch ?? button ?? named(node(), 'EjectButton');
   return {
     spec,
     aim: aim.length ? aim : [drive],

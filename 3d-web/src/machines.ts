@@ -818,6 +818,16 @@ export const MACHINES: Machine[] = [
     // x axis, so the top comes out of the back. Clicking it while running switches off hard, as on the real one.
     powerParts: ['DP386_Power_Switch_Rocker', 'DP386_Label_PowerSwitch'], rig: false, vm: PC_DESKPRO386,
     power: { facing: [0, 0, -1], toggle: { axis: [1, 0, 0], onDegrees: 0, offDegrees: -12 } },
+    // The two floppy drives in the front bays (front +z): drive A: the 5.25" ('DP386_Floppy_*'), drive B: the
+    // 3.5" ('DP386_Floppy35_*'). A disk goes in at the middle of the slot channel's front face. The 5.25"'s latch
+    // turns down over a disk that is in and a click turns it up and ejects; the 3.5"'s eject button stands out while
+    // a disk is in and a click ejects (deskpro-drives.ts).
+    slots: [
+      { slot: 'fd0', part: 'slot', label: 'Drive A:', properName: true, aim: ['DP386_Floppy_Bezel', 'DP386_Floppy_Slot_Channel', 'DP386_Floppy_Latch'],
+        mouthAim: ['DP386_Floppy_Slot_Channel'], latch: 'DP386_Floppy_Latch', depth: 0.133, out: 0.05 },
+      { slot: 'fd1', part: 'slot', label: 'Drive B:', properName: true, aim: ['DP386_Floppy35_Bezel', 'DP386_Floppy35_Slot_Channel', 'DP386_Floppy35_Door'],
+        mouthAim: ['DP386_Floppy35_Slot_Channel'], button: 'DP386_Floppy35_Eject' },
+    ],
   },
   {
     // MITS Altair 8800 with its disk drive. The model is 3.8 units wide (the real case is 43 cm), and its root

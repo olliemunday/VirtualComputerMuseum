@@ -50,6 +50,7 @@ import { initPlaystationPanel, type PlaystationPanel } from './playstation-panel
 import { initIpod, type Ipod } from './ipod';
 import { initAppleDrives } from './apple2-drives';
 import { chooseBios, defaultBios, forgetKeptBios, showBiosNotice } from './bios-picker';
+import { initDeskproDrives } from './deskpro-drives';
 import { choosePsp, defaultPsp, storeNandFiles } from './psp-picker';
 import { ENVIRONMENTS, TABLE_TOP, captureEnvironment, setEnvironmentLevel, type Environment, type EnvironmentInstance } from './environments';
 import { initTheme, setTheme, getTheme } from './theme';
@@ -1274,6 +1275,11 @@ function activate(stage: Stage) {
   }
   applyLight(machine);
   // A guided tour (the ENIAC's): the bottom bar's tour button opens it; it opens by itself on arrival (?tour=<stop> picks the stop).
+  // The Deskpro 386's drives: a click ejects (the 5.25"'s latch turns up, the 3.5"'s button goes in), the LEDs light.
+  if (machine.id === 'compaq-deskpro-386' && machine.vm) {
+    const vmId = machine.vm.id;
+    stage.floppies = initDeskproDrives(model, scene, camera, canvas, (d) => mediaSlots.eject(vmId, `fd${d}`), () => !!accessories.hand);
+  }
   tourButton.hidden = !machine.tour;
   if (machine.tour) {
     stage.tour = createTour({ spec: machine.tour, model, home: stage.home, camera, canvas,
@@ -1524,7 +1530,7 @@ function activate(stage: Stage) {
     const vm = stage.vm = startVm(def, {
       extraFiles: custom ? { ...custom.extraFiles, ...extraFiles } : extraFiles,
       // The custom tower's drive LEDs, and the Apple II's IN USE lamps, follow the motors. (Their floppies are library media: media/slots.ts.)
-      onFloppy: custom || machine.id === 'apple-ii' ? (d, st) => stage.floppies?.setLed(d, st.motor) : undefined,
+      onFloppy: custom || machine.id === 'apple-ii' || machine.id === 'compaq-deskpro-386' ? (d, st) => stage.floppies?.setLed(d, st.motor) : undefined,
       onNote,
       // ?vm_args=... appends emulator arguments (space separated); ?vm_debug_audio logs the sound buffer level.
       extraArgs: [...args, ...(query.get('vm_args')?.split(' ').filter(Boolean) ?? [])],

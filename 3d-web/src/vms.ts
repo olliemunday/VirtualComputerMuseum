@@ -221,6 +221,11 @@ export const PC_DESKPRO386: VmDefinition = {
   savedFiles: ['nvr/'],
   // A CMOS saved before the fixed disk went in has no drive type: start a new folder.
   savedFilesKey: 'pc-deskpro386-hd',
+  // Drive A: the 1.2 MB 5.25" (fdd_01), drive B: the 1.44 MB 3.5" (fdd_02).
+  slots: [
+    { id: 'fd0', accepts: ['floppy-5.25'], drive: 0, label: 'Drive A:', hot: true },
+    { id: 'fd1', accepts: ['floppy-3.5'], drive: 1, label: 'Drive B:', hot: true },
+  ],
 };
 
 // A Macintosh 128K (68000, 128 KB, 512x342 monochrome) in Snow (the prebuilt module from Infinite Mac). It starts
