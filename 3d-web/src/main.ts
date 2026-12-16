@@ -13,6 +13,7 @@ import roomHdr from '../public/env/small_empty_room_3.hdr';   // Poly Haven, CC0
 import { initScreen, setScreenSource, markScreenDirty, clearScreen, powerOffScreen, setCrt, stepScreen, screenAnimating, restartWarmUp, armWarmUp, getScreenMesh } from './screen';
 import { wake, isAwake } from './render-wake';
 import { PostFx, type AoLevel } from './post';
+import { AutoGraphics } from './gfx-auto';
 import { installSoftShadows } from './soft-shadows';
 installSoftShadows();   // before anything compiles
 import { computeView, computeModelView, type View } from './camera';
@@ -2501,42 +2502,53 @@ addMenuItem('Anti-aliasing (reloads)', 'menuitemcheckbox', () => {
   location.href = u.toString();
 }, { section: 'graphics', group: 'Quality', checked: () => renderer.getContext().getContextAttributes()?.antialias ?? aaSaved });
 
-// Render scale: pixels drawn per CSS pixel. Default follows the display (capped at 2x); 1x / 1.5x / 2x force it.
+// Render scale: pixels drawn per CSS pixel. Auto (saved as 0, the old Default) starts at the display's ratio (capped
+// at 2x) and is moved by auto graphics to hold the frame rate; 1x / 1.5x / 2x fix it and switch auto graphics off.
+let autoGfx: AutoGraphics | null = null;   // made once the settings it steps exist (below)
+let renderScale = 0;
+const setRatio = (r: number) => {
+  if (renderer.getPixelRatio() === r) return;
+  renderer.setPixelRatio(r);
+  resize();
+  wake();
+};
 {
   const OPTIONS: { name: string; ratio: number }[] = [
-    { name: 'Default', ratio: 0 },
+    { name: 'Auto', ratio: 0 },
     { name: '1x', ratio: 1 },
     { name: '1.5x', ratio: 1.5 },
     { name: '2x', ratio: 2 },
   ];
-  let ratio = 0;
   try {
     const r = Number(localStorage.getItem('imac-render-scale'));
-    if (OPTIONS.some((o) => o.ratio === r)) ratio = r;
+    if (OPTIONS.some((o) => o.ratio === r)) renderScale = r;
   } catch { /* storage unavailable */ }
   const apply = () => {
-    renderer.setPixelRatio(ratio || Math.min(window.devicePixelRatio, 2));
-    resize();
-    wake();
-    try { localStorage.setItem('imac-render-scale', String(ratio)); } catch { /* ignore */ }
+    autoGfx?.setEnabled(renderScale === 0);
+    if (renderScale || !autoGfx) setRatio(renderScale || Math.min(window.devicePixelRatio, 2));
+    try { localStorage.setItem('imac-render-scale', String(renderScale)); } catch { /* ignore */ }
   };
-  OPTIONS.forEach((o) => addMenuItem(o.name, 'menuitemradio', () => { ratio = o.ratio; apply(); }, { section: 'graphics', group: 'Render scale', checked: () => ratio === o.ratio, keepOpen: true }));
+  OPTIONS.forEach((o) => addMenuItem(o.name, 'menuitemradio', () => { renderScale = o.ratio; apply(); }, { section: 'graphics', group: 'Render scale', checked: () => renderScale === o.ratio, keepOpen: true }));
+  addMenuItem('Re-measure auto', 'menuitem', () => { autoGfx?.redetect(); }, { section: 'graphics', group: 'Render scale', keepOpen: true });
   apply();
 }
 
-/** A saved radio list in the Graphics tab: `apply` runs with the saved (or chosen) value at start-up and on each click. */
-function graphicsChoice<T extends number>(group: string, key: string, options: { name: string; value: T }[], initial: T, apply: (v: T) => void): void {
-  let cur = initial;
+/** A saved radio list in the Graphics tab: `apply` runs with the saved (or chosen) value at start-up and on each click.
+ *  The handle lets auto graphics (gfx-auto.ts) change a setting the user never picked; a pick is theirs from then on. */
+type GraphicsHandle<T> = { setAuto(v: T): void };
+function graphicsChoice<T extends number>(group: string, key: string, options: { name: string; value: T }[], initial: T, apply: (v: T) => void): GraphicsHandle<T> {
+  let cur = initial, userSet = false;
   try {
     const raw = localStorage.getItem(key);
     const hit = options.find((o) => String(o.value) === raw);
-    if (hit) cur = hit.value;
+    if (hit) { cur = hit.value; userSet = true; }
   } catch { /* storage unavailable */ }
   options.forEach((o) => addMenuItem(o.name, 'menuitemradio', () => {
-    cur = o.value; apply(cur);
+    cur = o.value; userSet = true; apply(cur);
     try { localStorage.setItem(key, String(cur)); } catch { /* ignore */ }
   }, { section: 'graphics', group, checked: () => cur === o.value, keepOpen: true }));
   apply(cur);
+  return { setAuto(v) { if (!userSet && v !== cur) { cur = v; apply(v); } } };
 }
 
 // Frame rate cap: how often the scene is drawn at most (0: as fast as the display allows). Lower saves heat and battery.
@@ -2547,7 +2559,7 @@ graphicsChoice('Frame rate cap', 'imac-fps-cap', [
 
 // Shadows: the lamp's shadow map. Off is the biggest saving on a weak GPU; low halves each side of the map.
 // Soft: sharp at contact, softer further from the caster (soft-shadows.ts); a little more work in every lit pixel.
-graphicsChoice('Shadows', 'imac-shadows', [
+const shadowsChoice = graphicsChoice('Shadows', 'imac-shadows', [
   { name: 'Soft', value: 3 }, { name: 'High', value: 2 }, { name: 'Low', value: 1 }, { name: 'Off', value: 0 },
 ], shadowLevel, (lv) => {
   shadowLevel = lv;
@@ -2600,7 +2612,7 @@ graphicsChoice('Room reflections', 'imac-room-env', [
 
 // Ambient occlusion: contact shadows in corners, under the machine and between keys (post.ts). Costs a few passes
 // over the screen; Low works at half size.
-graphicsChoice('Ambient occlusion', 'imac-ao', [
+const aoChoice = graphicsChoice('Ambient occlusion', 'imac-ao', [
   { name: 'High', value: 2 }, { name: 'Low', value: 1 }, { name: 'Off', value: 0 },
 ], 1, (v) => {
   post.setAo(v as AoLevel);
@@ -2617,14 +2629,30 @@ graphicsChoice('Screen glow', 'imac-bloom', [
 // Reflections: the glossy parts (the iMac G4's arm, the phone's screen) mirror the room through a probe that is redrawn as they move.
 // Static keeps the picture from when the machine arrived: cheaper while the arm moves, but the reflections go stale.
 let reflectionsLive = true;
-graphicsChoice('Reflections', 'imac-reflections', [
+const reflectionsChoice = graphicsChoice('Reflections', 'imac-reflections', [
   { name: 'Live', value: 1 }, { name: 'Static', value: 0 },
 ], 1, (v) => { reflectionsLive = v === 1; });
 
 // See-through plastic: the size of the buffer the frosted and clear shells sample, as a share of the screen's.
-graphicsChoice('See-through quality', 'imac-transmission', [
+const transmissionChoice = graphicsChoice('See-through quality', 'imac-transmission', [
   { name: 'Full', value: 1 }, { name: 'Half', value: 0.5 }, { name: 'Quarter', value: 0.25 },
 ], 0.5, (v) => { renderer.transmissionResolutionScale = v; wake(); });
+
+// Auto graphics (gfx-auto.ts): with Render scale on Auto, holds the frame rate at the cap (or the display's rate) by moving
+// the scale, then by these quality steps, cheapest look first. Each step only changes settings the user never picked.
+autoGfx = new AutoGraphics({
+  maxRatio: () => Math.min(window.devicePixelRatio, 2),
+  setRatio,
+  capMs: () => frameCapMs,
+  steps: 5,
+  setStep: (n) => {
+    shadowsChoice.setAuto(n >= 4 ? 1 : n >= 1 ? 2 : 3);
+    aoChoice.setAuto(n >= 2 ? 0 : 1);
+    transmissionChoice.setAuto(n >= 3 ? 0.25 : 0.5);
+    reflectionsChoice.setAuto(n >= 5 ? 0 : 1);
+  },
+});
+autoGfx.setEnabled(renderScale === 0);
 
 // ---- Render loop ------------------------------------------------------------------------------------
 let shadowPose = '';
@@ -2670,7 +2698,7 @@ const frameTiming = (() => {
   const t = {
     on: false, cpuSum: 0, cpuN: 0, gpuSum: 0, gpuN: 0, hasGpu: !!ext,
     begin() {
-      if (!t.on || !ext || query || pending.length > 4) return;
+      if (!(t.on || autoGfx?.enabled) || !ext || query || pending.length > 4) return;
       query = gl.createQuery();
       if (query) gl.beginQuery(ext.TIME_ELAPSED_EXT, query);
     },
@@ -2683,7 +2711,11 @@ const frameTiming = (() => {
     poll() {
       while (ext && pending.length && gl.getQueryParameter(pending[0], gl.QUERY_RESULT_AVAILABLE)) {
         const q = pending.shift()!;
-        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) { t.gpuSum += gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; t.gpuN++; }
+        if (!gl.getParameter(ext.GPU_DISJOINT_EXT)) {
+          const ms = gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6;
+          t.gpuSum += ms; t.gpuN++;
+          autoGfx?.gpu(ms);
+        }
         gl.deleteQuery(q);
       }
     },
@@ -2730,9 +2762,12 @@ const frameTiming = (() => {
   apply();
 }
 
+let drewLastTick = false, lastDrawCpu = 0;
 renderer.setAnimationLoop((now) => {
   rafTicks++;
   const loopStart = performance.now();
+  if (lastFrame) autoGfx?.tick(now, now - lastFrame, drewLastTick, lastDrawCpu);
+  drewLastTick = false;
   const dt = lastFrame ? (now - lastFrame) / 1000 : 0;
   lastFrame = now;
   updatePanelView(dt);
@@ -2824,12 +2859,15 @@ renderer.setAnimationLoop((now) => {
   frameTiming.end();
   lastRender = now;
   renderMode.renders++;
-  if (frameTiming.on) { frameTiming.cpuSum += performance.now() - loopStart; frameTiming.cpuN++; frameTiming.poll(); }
+  drewLastTick = true;
+  lastDrawCpu = performance.now() - loopStart;
+  if (frameTiming.on) { frameTiming.cpuSum += lastDrawCpu; frameTiming.cpuN++; }
+  if (frameTiming.on || autoGfx?.enabled) frameTiming.poll();
 });
 
 // Hooks for console smoke tests. machine/rig/power/vm/capture follow the machine on show.
 const imac: Record<string, unknown> = {
-  setScreenSource, markScreenDirty, setCrt, restartWarmUp, powerOffScreen, resetView, scene, camera, controls, renderer, post, setRoomEnv, startVm,
+  autoGfx, setScreenSource, markScreenDirty, setCrt, restartWarmUp, powerOffScreen, resetView, scene, camera, controls, renderer, post, setRoomEnv, startVm,
   Raycaster: THREE.Raycaster, Vector2: THREE.Vector2, Box3: THREE.Box3,   // for the desktop self test's hit probes and clicks
   switchTo: (id: string) => { const m = MACHINES.find((x) => x.id === id); if (m) void switchTo(m); },
   machine: initial, vms: { IMAC_G4_OSX, IMAC_G3_OS9, PC_P166_WIN95 }, accessories, renderMode,
