@@ -26,13 +26,12 @@ Virtual Computer Museum (old name Computeum, still used in code ids like `comput
   - `genesis/` Genesis Plus GX libretro core (C → wasm in Docker, cartridge only: Mega Drive / Master System / Game Gear / SG-1000; own libretro frontend `vm/src/genesis_web.c`; `vm/README.md`; VM `genesis` = `GENESIS_GAME` in `vms.ts`, not on a machine yet; needs user's ROM in `3d-web/vms/genesis/files/game.md`).
   - `ps1/` SwanStation. `psp/` PPSSPP. `dreamcast/` Flycast; `Dreamcast/` = user BIOS/games, local only. `gamecube/` packages prebuilt Dolphin. `pdp7/` JS PDP-7 + Unix v0 core + tests (copied into `3d-web/src/pdp7/`, runs as the `pdp-7` machine in 3d-web).
   - iOS usermode emulator (ios-user, ios-web) moved to `/Volumes/Extreme Pro/Projects/Purplish` on 2026-11-28 (old copy: `archive/_archive-2026-11-28/ios-user`).
-  - `iphone4/` QEMU iPhone 4 (iOS 4.2.1): `web/` browser harness (builds `build-jit` default, `build-tci` fallback; paused, see `PAUSED-*.md`), `devices/` device images + snapshots (`run-iphone4.sh`).
 - `external-sources/` third-party trees we build from (each its own git repo).
 - `tools/blender-mcp-shared/` Blender MCP server package (multi-agent shared Blender).
 - `docs/` cross-cutting notes; `docs/archive/` old engineering logs (grep only). `brand/` logos. `temp/` downloads. `backups/` legacy snapshots (prefer git / `archive/<date>/`).
 
 ## Dev servers (`.claude/launch.json`, use preview_start by name)
-`imac-3d` 3d-web/run.sh dev :5173 (main) · `iphone4-web` :8090 · `vm-lan` emulators/mac/vm/lan-proxy.mjs :8443 (LAN HTTPS proxy to 3d-web) · `infinite-mac` :3127 (unused by 3d-web) · `saturn-web` :8091 (standalone Ymir page) · `site-static` :8788 (serves `3d-web/site/`, the Cloudflare Pages build from `3d-web/deploy/build-site.py`).
+`imac-3d` 3d-web/run.sh dev :5173 (main) · `vm-lan` emulators/mac/vm/lan-proxy.mjs :8443 (LAN HTTPS proxy to 3d-web) · `infinite-mac` :3127 (unused by 3d-web) · `saturn-web` :8091 (standalone Ymir page) · `site-static` :8788 (serves `3d-web/site/`, the Cloudflare Pages build from `3d-web/deploy/build-site.py`).
 
 ## 3d-web build
 esbuild single binary (no npm, no Vite; three.js vendored in `vendor/`). `3d-web/build.sh` → `dist/` (also writes `src/glb-versions.gen.ts`). `3d-web/run.sh` builds + starts Rust `server/` (computeum-server); `run.sh dev` watches. Needs `brew install esbuild` + cargo.
@@ -41,7 +40,7 @@ esbuild single binary (no npm, no Vite; three.js vendored in `vendor/`). `3d-web
 - `src/vms.ts`: `VmDefinition` per VM = `emulator` key + wasm (esbuild file loader import) + files/disks under `3d-web/vms/<id>/` (served at `/vms/`).
 - `src/vm/worker.ts` `EMULATORS` table dynamic-imports `src/vm/emulators/<name>.js`; emulator calls `workerApi` (Infinite Mac-style: blit, audio, input, disks, sleep). `src/vm/host.ts` = page side (SharedArrayBuffers, audio worklet). Each `emulators/<name>/vm/build-*-wasm.sh web` installs into `src/vm/emulators/`.
 - `src/machines.ts`: each machine = 3D model + screen mesh + power parts + VM. `src/exhibits.ts` = exhibit card text keyed by machine id (no wiring).
-- Exceptions: `snow` (Mac 128K) and `previous` (NeXT) are prebuilt Infinite Mac modules (no build script here). Outside the worker table: GameCube `src/gamecube.ts` (prebuilt Dolphin); PDP-7 own worker `src/pdp7/`; original iPhone `src/phone.ts` + `public/iphone/emu-worker.js` (from `external-sources/iphone-1-emulator`). iPhone 4 in 3d-web is display only; its emulator is `emulators/iphone4/web` (own server, launch name `iphone4-web`).
+- Exceptions: `snow` (Mac 128K) and `previous` (NeXT) are prebuilt Infinite Mac modules (no build script here). Outside the worker table: GameCube `src/gamecube.ts` (prebuilt Dolphin); PDP-7 own worker `src/pdp7/`; original iPhone `src/phone.ts` + `public/iphone/emu-worker.js` (from `external-sources/iphone-1-emulator`). iPhone 4 in 3d-web is display only.
 
 ## Hidden files and how to reach them
 Root `.ignore` hides from Grep/Glob (still readable/searchable by explicit path): `external-sources/`, `emulators/iphone4/devices/`, `temp/`, `backups/`, `archive/`, `docs/archive/`, `3d-web/{dist,vms,vendor,public/draco}/`, `3d-web/src/vm/emulators/`, `*.gen.ts`, `**/vm/build/`, `**/target/`, `emulators/iphone4/web/build-*/`, `emulators/mac/images/`, `tools/blender-mcp-shared/blmcp/data/`, `models/*/*/reference/`, `*.log`, `*.map`, `compile_commands.json`, `3d-web/public/gamecube/src/upstream-*`, `3d-web/public/iphone/dist/` (full list: root `.ignore`). To search one, pass its path (e.g. Grep path `external-sources/dingusppc`).

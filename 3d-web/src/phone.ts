@@ -2,15 +2,13 @@
 // iPhone OS 1.0. It runs in its own worker (public/iphone/emu-worker.js, copied from that project) and
 // draws 320 x 480 frames, which this module puts on the model's display. Pointing at the display touches it;
 // the Home and Lock buttons on the model press the phone's buttons. Starting the phone is the Lock button.
-// The same handling drives the iPhone 4 (IPHONE_4), whose emulator is a native QEMU process of the desktop app
-// (src/vm/native.ts); a PhoneSpec says which picture size, model parts, button numbers and emulator to use.
+// A PhoneSpec says which picture size, model parts, button numbers and emulator to use.
 import * as THREE from 'three';
 import { initPowerHint, type PowerHint } from './power-hint';
 import { initPhonePhysics, type PhoneWorld } from './phone-physics';
 import { initPhoneCracks, type PhoneCracks } from './phone-cracks';
 import { initPhoneDamage, type PhoneDamage } from './phone-damage';
 import { markScreenDirty, setScreenSource, setScreenBacklight, clearScreen } from './screen';
-import { startNative } from './vm/native';
 
 // The phone's own buttons; each spec maps them to its emulator's numbers.
 const SLEEP = 0, HOME = 1, VOLUME_UP = 2, VOLUME_DOWN = 3;
@@ -92,38 +90,6 @@ export const IPHONE: PhoneSpec = {
       button: (which, pressed) => w.postMessage({ type: 'button', which, pressed }),
       release: () => w.postMessage({ type: 'release' }),
       stop: () => w.terminate(),
-    };
-  },
-};
-
-/** The iPhone 4: iOS 4.2.1 in QEMU, as a native process of the desktop app (3d-web/desktop, src/vm/native.ts). */
-export const IPHONE_4: PhoneSpec = {
-  width: 640, height: 960,
-  parts: { home: 'home button', lock: 'lock button', volumeUp: 'volume up', volumeDown: 'volume down' },
-  buttons: [1, 0, 2, 3],   // IPodTouchButton: HOME 0, POWER 1, VOLUP 2, VOLDOWN 3 (hw/arm/ipod_touch_buttons.h)
-  flipUv: false, bootMinMs: 0, damage: false,
-  start(events) {
-    const vm = startNative('iphone4');
-    if (!vm) { setTimeout(() => events.fatal('no native iPhone 4 backend')); return { touch() {}, button() {}, release() {}, stop() {} }; }
-    let ready = false, down: { x: number; y: number } | null = null, stopping = false;
-    vm.onFrame((f) => {
-      events.frame(f.data, f.width, f.height);
-      if (!ready) { ready = true; events.ready(); }
-    });
-    vm.onLog((line) => events.log(line + '\n'));
-    vm.onExit((e) => { if (stopping || (e.code === 0 && !e.error)) events.stopped(); else events.fatal(e.error ?? `iPhone 4 emulator exited (${e.code ?? e.signal})`); });
-    const scale = (v: number, n: number) => Math.round((v + 0.5) / n * 32767);
-    return {
-      touch(contacts) {
-        const c = contacts[0];
-        if (c) {
-          const x = scale(c.x, IPHONE_4.width), y = scale(c.y, IPHONE_4.height);
-          vm.touch(down ? 1 : 0, x, y); down = { x, y };
-        } else if (down) { vm.touch(2, down.x, down.y); down = null; }
-      },
-      button: (which, pressed) => vm.button(which, pressed),
-      release() { if (down) { vm.touch(2, down.x, down.y); down = null; } },
-      stop() { stopping = true; vm.stop(); },
     };
   },
 };

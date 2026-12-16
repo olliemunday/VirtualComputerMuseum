@@ -1,5 +1,5 @@
 // Bridges the page to the native backends in main.js as window.computeumNative. Generic: a VM is named by an id
-// ('iphone4'); the page's src/vm/native.ts decides which machines use it. Absent on the website.
+// ('ps2'); the page's src/vm/native.ts decides which machines use it. Absent on the website.
 'use strict';
 const { contextBridge, ipcRenderer } = require('electron');
 

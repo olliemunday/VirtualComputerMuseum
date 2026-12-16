@@ -27,7 +27,7 @@ import { initPower, type Power } from './power';
 import { initTvPower, type TvPower } from './tv-power';
 import { initTvLight, onTvLightShadowDirty, type TvLight } from './tv-light';
 import { initDisplayPhysics, IPAD_LOOK, IPHONE_4_LOOK, IPHONE_18_PRO_LOOK, IPHONE_16_PRO_LOOK, type DisplayPhysics } from './display-physics';
-import { initPhone, IPHONE, IPHONE_4, type Phone } from './phone';
+import { initPhone, IPHONE, type Phone } from './phone';
 import { initGameCube, pickDisc, captureGameCubeKeys, type GameCube } from './gamecube';
 import { initPs2Leds, type Ps2Leds } from './ps2-leds';
 import { initPs2, ps2SlotVm, PS2_VM_DEF, type Ps2, type Ps2Slot } from './ps2';
@@ -450,7 +450,7 @@ type Stage = {
   vm?: Vm;
   capture?: Capture;
   phone?: Phone;
-  /** Physics for a device that is only shown (the iPad, the iPhone 4 without its emulator). */
+  /** Physics for a device that is only shown (the iPad, the iPhone 4). */
   body?: DisplayPhysics;
   /** The GameCube's emulator (src/gamecube.ts) and its keyboard capture. */
   gamecube?: GameCube;
@@ -1334,7 +1334,7 @@ function activate(stage: Stage) {
   }
   if (machine.phone && screen) {
     stage.phone = initPhone(model, screen, camera, canvas, { table: new THREE.Box3().setFromObject(stage.table), room: () => environment?.instance.cameraBounds },
-      machine.phone === 'iphone-4' ? IPHONE_4 : IPHONE);
+      IPHONE);
     stage.phone.setPhysics(phonePhysics);
     Object.assign(imac, { machine, rig: undefined, drive, power: undefined, deskMouse: undefined, deskKeyboard: undefined, vm: undefined, capture: undefined, phone: stage.phone });
     return;
@@ -1449,7 +1449,7 @@ function activate(stage: Stage) {
     Object.assign(imac, { machine, rig: undefined, drive, power: undefined, deskMouse: undefined, deskKeyboard: undefined, vm: undefined, capture: undefined });
     return;
   }
-  // A native-only machine on the website (the PS2, the iPhone 4; src/platform.ts): its power button only says the
+  // A native-only machine on the website (the PS2; src/platform.ts): its power button only says the
   // desktop app runs it. (The custom PC keeps its own wiring below, with the same refusing button.)
   if (!runsHere(machine) && !machine.build && machine.powerParts.length) {
     const power = stage.power = initPower(model, machine.powerParts, camera, canvas, () => {}, nativeOnlyPower(machine));

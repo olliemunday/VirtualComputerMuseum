@@ -1,36 +1,33 @@
-# Native app: QEMU ↔ Electron protocol (NFB1)
+# Native app ↔ Electron protocol (NFB1)
 
 The desktop app (Electron, `3d-web/desktop/`) runs the same 3d-web frontend as the website. A machine whose
-backend can be native (first: iPhone 4) runs a native emulator process instead of a wasm worker when the page
+backend can be native (the PlayStation 2) runs a native emulator process instead of a wasm worker when the page
 is inside the app (`window.computeumNative` exists, from the preload).
 
 ## Transport
-- Electron main spawns `qemu-system-arm` with an extra pipe on fd 3 (`stdio: ['ignore','pipe','pipe','pipe']`;
-  on macOS libuv makes it a socketpair, full duplex). QEMU reads the fd number from env `QEMU_NFB_FD=3`.
-  Fallback if fd 3 is not a socket: env `QEMU_NFB_SOCKET=<path>` (unix socket, QEMU connects).
+- Electron main spawns the emulator with an extra pipe on fd 3 (`stdio: ['ignore','pipe','pipe','pipe']`;
+  on macOS libuv makes it a socketpair, full duplex). The emulator reads the fd number from its env.
 - No network endpoint is ever opened.
 
-## QEMU → host: messages
+## Emulator → host: messages
 Each message: 12-byte header, little-endian u32 words: `magic = 0x3142464E ("NFB1")`, `type`, `len` (payload bytes),
 then `len` bytes.
 - `type 1 FRAME`: payload = u32 `width`, u32 `height`, u32 `seq` (frame counter), then `width*height*4` bytes of
   tightly packed RGBA (R,G,B,A byte order, A = 255). Sent at most once per display refresh, only when the screen
-  changed. QEMU never blocks on the fd: if the previous message is still being written, the new frame is dropped
-  (the latest frame wins when the fd drains).
+  changed. The emulator never blocks on the fd: if the previous message is still being written, the new frame is
+  dropped (the latest frame wins when the fd drains).
 - `type 2 STATUS`: payload = u32 `guest_ticks`, u32 `vclock_lo`, u32 `vclock_hi` (liveness), about once a second.
 
-## Host → QEMU: input records
-Fixed 16-byte records, little-endian u32 `kind, a, b, c` (same as wasm-fb's ring):
-- `kind 1 TOUCH`: `a` = phase (0 begin, 1 move, 2 end), `b` = x, `c` = y, both 0..32767 across the panel (640×960).
-- `kind 2 BUTTON`: `a` = IPodTouchButton (as wasm-fb / hw/arm/ipod_touch_buttons.h), `b` = 1 down / 0 up.
+## Host → emulator: input records
+Fixed 16-byte records, little-endian u32 `kind, a, b, c`:
+- `kind 1 TOUCH`: `a` = phase (0 begin, 1 move, 2 end), `b` = x, `c` = y, both 0..32767 across the panel.
+- `kind 2 BUTTON`: `a` = button id, `b` = 1 down / 0 up.
 
 ## Lifetime
-- QEMU exits when the fd closes (EOF). Electron kills it on window close / power off.
-- Each launch runs on a fresh APFS clone (`cp -c`) of the device dir, so the pristine device (and the web
-  build's snapshots, which pair with its NAND) is never written.
+- The emulator exits when the fd closes (EOF). Electron kills it on window close / power off.
 
 ## PlayStation 2 (`ps2`)
-Same framing and record layout as above; the iPhone messages are unchanged. The transport is any full-duplex byte
+Same framing and record layout as above. The transport is any full-duplex byte
 stream: fd 3 (a socketpair) on macOS/Linux today, a named pipe on Windows later. Nothing here depends on which.
 
 ### Launch contract

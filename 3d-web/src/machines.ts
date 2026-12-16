@@ -169,11 +169,8 @@ export type Machine = {
   vm?: VmDefinition;
   /** Other VMs it can run instead, picked with ?vm=<id> (the Dreamcast: the BIOS menu with an empty tray). */
   vmOptions?: VmDefinition[];
-  /**
-   * A phone whose screen is touched directly (src/phone.ts): 'iphone' runs the iPhone OS 1.0 emulator in a worker,
-   * 'iphone-4' iOS 4.2.1 in QEMU as a native process of the desktop app (only there: see src/vm/native.ts).
-   */
-  phone?: 'iphone' | 'iphone-4';
+  /** A phone whose screen is touched directly (src/phone.ts): 'iphone' runs the iPhone OS 1.0 emulator in a worker. */
+  phone?: 'iphone';
   /** A device that is only shown but can still be grabbed and thrown (Enable Physics; src/display-physics.ts). */
   physics?: boolean;
   /** For a `physics` device with no `screenMesh`: the glTF node cracks are drawn over (its picture is left as modelled). */
@@ -488,14 +485,10 @@ export const MACHINES: Machine[] = [
     ],
   },
   {
-    // iPhone 4 (115 mm tall), modelled 4.86 units tall. Native only: in the desktop app (3d-web/desktop) it runs
-    // iOS 4.2.1 in QEMU (src/phone.ts IPHONE_4), the picture on 'display'. On the website the Lock button says so.
-    id: 'iphone-4', family: 'apple', name: 'iPhone 4', os: 'iOS 4.2.1', year: 2010, model: 'apple-iphone-4.glb', scale: 0.0237, web: false,
-    screenNormal: [0, 0, 1], screenInset: 0,
-    powerParts: hasNative('iphone4') ? [] : ['lock button'], rig: false, physics: true,
-    power: { facing: [0, 1, 0], hiddenHint: 'The Lock button is on the top edge' },
-    screenMesh: 'display',
-    ...(hasNative('iphone4') ? { phone: 'iphone-4' as const } : {}),
+    // iPhone 4 (115 mm tall), modelled 4.86 units tall. Only shown: no VM, so the 'display' mesh stays dark.
+    id: 'iphone-4', family: 'apple', name: 'iPhone 4', os: 'Display only', year: 2010, model: 'apple-iphone-4.glb', scale: 0.0237,
+    screenMesh: 'display', screenNormal: [0, 0, 1], screenInset: 0,
+    powerParts: [], rig: false, physics: true,
   },
   {
     // iPad (1st generation, 2010), 243 mm tall, modelled in metres. Only shown: no VM, so the 'display' mesh stays

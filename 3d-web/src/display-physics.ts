@@ -1,4 +1,4 @@
-// Rigid-body physics for a device that is only shown (the iPad, the iPhone 4 on the website): the same simulation
+// Rigid-body physics for a device that is only shown (the iPad, the iPhone 4): the same simulation
 // as the iPhone (src/phone-physics.ts) with grab-and-throw, and the same damage: cracked glass, dents and scuffs.
 // There is no emulator, so the screen itself does not glitch or die.
 import * as THREE from 'three';

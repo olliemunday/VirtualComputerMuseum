@@ -17,7 +17,6 @@ Dev servers are defined in `.claude/launch.json`:
 | Name | What | Port |
 | --- | --- | ---: |
 | `imac-3d` | the 3D museum (`3d-web/run.sh dev`) | 5173 |
-| `iphone4-web` | iPhone 4 in QEMU (`emulators/iphone4/web/server.mjs`) | 8090 |
 | `vm-lan` | HTTPS proxy to the 3d-web dev server for other devices on the LAN | 8443 |
 | `infinite-mac` | Infinite Mac (not used by 3d-web) | 3127 |
 
@@ -36,7 +35,6 @@ emulators/psp/       PPSSPP (PSP).
 emulators/dreamcast/ Flycast (Dreamcast).
 emulators/gamecube/  Prebuilt Dolphin packaged for the GameCube.
 emulators/pdp7/      A small JavaScript PDP-7 running the original Unix.
-emulators/iphone4/   QEMU iPhone 4 (iOS 4.2.1): web/ browser harness, devices/ images + snapshots.
 external-sources/    Third-party source trees we build from (each its own git repository).
 tools/blender-mcp-shared/  Blender MCP server that lets several agents share one Blender.
 brand/               Logos.

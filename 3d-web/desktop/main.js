@@ -1,10 +1,10 @@
 // Virtual Computer Museum desktop app: the same 3d-web page as the website, served by the same Rust server (on 127.0.0.1, a free
-// port), in an Electron window. Machines with a native backend (first: the iPhone 4, QEMU) run as a native process
+// port), in an Electron window. Machines with a native backend (the PlayStation 2) run as a native process
 // started from here instead of being display-only; the page finds them through window.computeumNative (preload.js).
 // Protocol: docs/native-app-protocol.md (NFB1 over fd 3).
 'use strict';
 const { app, BrowserWindow, globalShortcut, ipcMain, MessageChannelMain, nativeImage } = require('electron');
-const { spawn, spawnSync, execFileSync } = require('node:child_process');
+const { spawn, execFileSync } = require('node:child_process');
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 const net = require('node:net');
@@ -24,20 +24,8 @@ const log = (...a) => console.log('[desktop]', ...a);
 // ---- Native machines: everything about how each one is launched is here -----------------------------------
 const MOCK = process.env.COMPUTEUM_NATIVE_MOCK === '1';
 const NATIVE = {
-  iphone4: {
-    binary: process.env.COMPUTEUM_QEMU_IPHONE4 || path.join(os.homedir(), 'Developer/qemu-ios-native/build-native/qemu-system-arm'),
-    // The pristine device. Never handed to QEMU itself (it writes the NAND): each run gets an APFS clone.
-    device: process.env.COMPUTEUM_IPHONE4_DEVICE || path.join(REPO, 'devices/n90ap-8C148-agent-v4'),
-    cloneRoot: process.env.COMPUTEUM_NATIVE_TEMP || path.join(REPO, 'temp/iphone4-native'),
-    args: ({ clone: d }) => [
-      '-M', `iPhone-4,kboot=${d}/kboot.bin,nand=${d}/nand,nor-rw=${d}/nor.bin,iop-core=off`,
-      '-no-reboot', '-display', 'none', '-audio', 'driver=none', '-serial', 'stdio', '-monitor', 'none',
-    ],
-    env: { QEMU_NFB_FD: '3' },
-    mock: 'mock-qemu.mjs',
-  },
   // PlayStation 2: ARMSX2 (PCSX2 fork) with our NFB1 host, emulators/ps2/host (docs/native-app-protocol.md,
-  // "PlayStation 2"). No device clone: the BIOS dir is read only, and the disc is a file in media/ that the page names.
+  // "PlayStation 2"). The BIOS dir is read only, and the disc is a file in media/ that the page names.
   ps2: {
     binary: process.env.COMPUTEUM_PS2_BIN || path.join(REPO, 'external-sources/armsx2/build-arm64/external-frontend/computeum-ps2'),
     bios: process.env.COMPUTEUM_PS2_BIOS || path.join(app.getPath('userData'), 'ps2', 'bios'),
@@ -125,20 +113,6 @@ function parser(onMessage) {
   };
 }
 
-function cloneDevice(def) {
-  fs.mkdirSync(def.cloneRoot, { recursive: true });
-  const dir = path.join(def.cloneRoot, `run-${Date.now()}-${process.pid}`);
-  const r = spawnSync('cp', ['-c', '-R', def.device, dir], { stdio: 'inherit' });   // APFS clone: instant, copy on write
-  if (r.status !== 0) throw new Error('could not clone the device');
-  return dir;
-}
-function removeClone(def, dir) {
-  if (!dir) return;
-  const rel = path.relative(path.resolve(def.cloneRoot), path.resolve(dir));
-  if (!rel || rel.startsWith('..') || path.isAbsolute(rel) || !rel.startsWith('run-')) return;   // only our own clones
-  fs.rmSync(dir, { recursive: true, force: true });
-}
-
 /** A disc the page names (a path under the data folder's media/), as an absolute path; throws for anything else. */
 function mediaPath(rel) {
   if (rel === undefined || rel === null || rel === '') return null;
@@ -154,16 +128,15 @@ function startVm(sender, id, opts = {}) {
   const def = NATIVE[id];
   if (!def || !available().includes(id)) throw new Error('no native backend: ' + id);
   const key = nextKey++;
-  const clone = def.device ? cloneDevice(def) : null;
   const disc = mediaPath(opts?.disc);
   const cmd = command(def);
-  log(`starting ${id} (${MOCK ? 'mock' : cmd.file})${clone ? ` on ${clone}` : ''}${disc ? ` with ${disc}` : ''}`);
-  const child = spawn(cmd.file, [...cmd.pre, ...def.args({ clone, disc }, def)], {
+  log(`starting ${id} (${MOCK ? 'mock' : cmd.file})${disc ? ` with ${disc}` : ''}`);
+  const child = spawn(cmd.file, [...cmd.pre, ...def.args({ disc }, def)], {
     stdio: ['ignore', 'pipe', 'pipe', 'pipe'],
     env: { ...process.env, ...cmd.env },
   });
   const { port1, port2 } = new MessageChannelMain();
-  const vm = { key, id, def, child, clone, port: port1, pending: null, inflight: false, latest: null, frames: 0, sender };
+  const vm = { key, id, def, child, port: port1, pending: null, inflight: false, latest: null, frames: 0, sender };
   vms.set(key, vm);
 
   const send = (frame) => {
@@ -212,7 +185,6 @@ function startVm(sender, id, opts = {}) {
   child.on('exit', (code, signal) => {
     log(`${id} exited`, code ?? signal);
     vms.delete(key);
-    removeClone(def, clone);
     try { port1.postMessage({ type: 'exit', code, signal, message: code ? vm.lastErr : undefined }); port1.close(); } catch { /* window gone */ }
   });
   child.on('error', (e) => { log(`${id} failed to start:`, e.message); try { port1.postMessage({ type: 'log', line: e.message }); } catch { /* */ } });
@@ -227,7 +199,7 @@ function writeRecord(vm, kind, a, b, c) {
 }
 function stopVm(vm, hard = false) {
   const fd = vm.child.stdio[3];
-  try { fd.end(); } catch { /* */ }   // EOF: QEMU exits by itself
+  try { fd.end(); } catch { /* */ }   // EOF: the emulator exits by itself
   if (hard) vm.child.kill('SIGKILL');
   else setTimeout(() => { if (vm.child.exitCode === null && vm.child.signalCode === null) vm.child.kill('SIGKILL'); }, 3000);
 }
@@ -270,7 +242,7 @@ ipcMain.handle('native:delete-downloads', (e, itemIds, urls) => deleteDownloads(
 ipcMain.handle('native:start', (e, id, opts) => startVm(e.sender, id, opts));
 
 function shutdown() {
-  for (const vm of vms.values()) { stopVm(vm, true); removeClone(vm.def, vm.clone); }
+  for (const vm of vms.values()) stopVm(vm, true);
   vms.clear();
   if (server) { server.kill(); server = null; }
 }
@@ -305,61 +277,19 @@ async function main() {
   win.on('focus', syncEsc); win.on('blur', escOff); win.on('closed', escOff);
   // A user gesture is needed to lock the pointer again after Esc dropped it; executeJavaScript can supply one.
   ipcMain.on('native:relock', (e) => { if (e.sender === win.webContents) win.webContents.executeJavaScript('window.__computeumRelock && window.__computeumRelock()', true).catch(() => {}); });
-  const page = option('--machine') ?? (SELFTEST ? 'iphone-4' : null);
+  const page = option('--machine') ?? (SELFTEST ? 'ps2' : null);
   if (SELFTEST) {
-    win.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning' || /native|iphone/i.test(e.message)) console.log('[page]', e.level, e.message); });
+    win.webContents.on('console-message', (e) => { if (e.level === 'error' || e.level === 'warning' || /native|ps2/i.test(e.message)) console.log('[page]', e.level, e.message); });
     win.showInactive();
   }
   // --query a=b&c=d: more page options (the self test boots a disc with ps2_disc=...).
   const extra = option('--query') ? `&${option('--query')}` : '';
   await win.loadURL(page ? `${url}?machine=${encodeURIComponent(page)}${extra}` : url);
-  if (SELFTEST) (page === 'ps2' ? selftestPs2 : selftest)(win).catch((e) => { console.error('[selftest] FAILED', e); process.exitCode = 1; app.quit(); });
+  if (SELFTEST) selftestPs2(win).catch((e) => { console.error('[selftest] FAILED', e); process.exitCode = 1; app.quit(); });
 }
 main().catch((e) => { console.error(e); shutdown(); app.exit(1); });
 app.on('window-all-closed', () => app.quit());
 
-// ---- Self test: power the iPhone 4, wait for frames, slide to unlock, press Home, capture ------------------------
-async function selftest(win) {
-  const out = option('--selftest-out') || path.join(os.tmpdir(), 'computeum-selftest.png');
-  const settle = Number(option('--selftest-settle') ?? (MOCK ? 1500 : 90000));
-  const js = (code) => win.webContents.executeJavaScript(code, true);
-  const wait = async (what, code, ms) => {
-    const end = Date.now() + ms;
-    for (;;) {
-      const v = await js(code).catch(() => null);
-      if (v) return v;
-      if (Date.now() > end) throw new Error('timed out waiting for ' + what);
-      await new Promise((r) => setTimeout(r, 250));
-    }
-  };
-  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  log('selftest: crossOriginIsolated =', await js('crossOriginIsolated'), ' native =', await js('JSON.stringify(window.computeumNative?.info)'));
-  await wait('the iPhone 4 to be on the table', '!!window.imac?.stage?.phone', 60000);
-  await js('imac.stage.phone.start()');
-  await wait('the first frame', 'imac.stage.phone.frames > 0', Number(option('--selftest-boot') ?? 240000));
-  log('selftest: frames arriving; settling', settle, 'ms');
-  await sleep(settle);
-  await capture(win, out.replace(/\.png$/, '-lock.png'));
-  // Real mouse clicks through the page's raycast (not the debug hooks): a quarter in from the screen's top left.
-  await click(win, 'display', 0.25, 0.25);
-  await sleep(300);
-  // Slide to unlock: along the slider near the bottom of the 640 x 960 screen.
-  log('selftest: swipe');
-  await js('imac.stage.phone.debugTouch(100, 845, true)');
-  for (let i = 1; i <= 12; i++) { await sleep(30); await js(`imac.stage.phone.debugTouch(${100 + i * 40}, 845, true)`); }
-  await js('imac.stage.phone.debugTouch(580, 845, false)');
-  await sleep(MOCK ? 800 : 4000);
-  await capture(win, out.replace(/\.png$/, '-unlocked.png'));
-  log('selftest: Home');
-  await js("imac.stage.phone.debugButton('home', true)"); await sleep(150); await js("imac.stage.phone.debugButton('home', false)");
-  await sleep(MOCK ? 800 : 4000);
-  await click(win, 'home button', 0.5, 0.5);   // and the model's own Home button, clicked
-  await sleep(MOCK ? 800 : 4000);
-  await capture(win, out);
-  const frames = await js('imac.stage.phone.frames');
-  log('selftest: OK, frames shown:', frames);
-  app.quit();
-}
 // ---- Self test (--machine ps2): power the PS2 from its button, wait for frames, hold Cross (keyboard Z), watch the
 // resolution switch and the AUDIO chunks arrive, capture before and after.
 async function selftestPs2(win) {

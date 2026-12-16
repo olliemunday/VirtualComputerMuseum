@@ -30,22 +30,6 @@
       "port": 8443
     },
     {
-      "name": "iphone4-web",
-      "runtimeExecutable": "env",
-      "runtimeArgs": [
-        "DEVICES_ROOT=/Volumes/Extreme Pro/Projects/Virtual iMac/devices",
-        "SNAPSHOTS_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/snapshots",
-        "DEVICE_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148",
-        "DEVICE_BOOTED_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148-booted",
-        "DEVICE_GL_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148-gl",
-        "DEVICE_AGENT_DIR=/Volumes/Extreme Pro/Projects/Virtual iMac/devices/n90ap-8C148-agent",
-        "node",
-        "emulators/iphone4/web/server.mjs",
-        "8090"
-      ],
-      "port": 8090
-    },
-    {
       "name": "saturn-web",
       "runtimeExecutable": "node",
       "runtimeArgs": [
